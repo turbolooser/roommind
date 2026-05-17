@@ -302,14 +302,17 @@ def get_setback_auto_off(devices: list[dict], entity_id: str) -> bool:
     return bool(dev and dev.get("setback_auto_off", False))
 
 
-def get_setback_offset(device: dict | None, *, external_sensor: bool) -> float:
+def get_setback_offset(
+    device: dict | None, *, external_sensor: bool, default: float = DEFAULT_IDLE_SETBACK_OFFSET
+) -> float:
     """How far below the heat target (above the cool target) a setback holds the device (°C).
 
     Unset: 0 for a direct TRV next to a room sensor, which holds the target on its own
-    (D594), else ``DEFAULT_IDLE_SETBACK_OFFSET``.
+    (D594), else ``default`` (fork: the global ``idle_setback_offset`` setting,
+    ``DEFAULT_IDLE_SETBACK_OFFSET`` without it).
     """
     if device is None:
-        return DEFAULT_IDLE_SETBACK_OFFSET
+        return default
     try:
         value = float(device["setback_offset"])
     except (KeyError, TypeError, ValueError):
@@ -318,7 +321,7 @@ def get_setback_offset(device: dict | None, *, external_sensor: bool) -> float:
         return max(SETBACK_OFFSET_MIN, min(SETBACK_OFFSET_MAX, value))
     if external_sensor and device.get("type") == DEVICE_TYPE_TRV and _is_direct(device):
         return 0.0
-    return DEFAULT_IDLE_SETBACK_OFFSET
+    return default
 
 
 def get_direct_setpoint_eids(devices: list[dict]) -> set[str]:
