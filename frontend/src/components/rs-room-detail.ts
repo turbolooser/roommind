@@ -262,6 +262,8 @@ export class RsRoomDetail extends LitElement {
   @property({ type: String }) public controlMode: "mpc" | "bangbang" = "mpc";
   @property({ type: Boolean }) public coilDryEnabled = false;
   @property({ type: Number }) public coilDryMinutes = 20;
+  /** Fork: global idle_setback_offset (null = 2 °C). */
+  @property({ type: Number }) public idleSetbackOffset: number | null = null;
   @property({ type: String }) public coilDryMode = "fan_only";
   @property({ type: String }) public coilDryFanMode = "low";
   @property({ attribute: false }) public outdoorTemp: number | null = null;
@@ -745,6 +747,7 @@ export class RsRoomDetail extends LitElement {
           .valveProtectionEnabled=${this.valveProtectionEnabled}
           .coilDryEnabledGlobal=${this.coilDryEnabled}
           .coilDryMinutesGlobal=${this.coilDryMinutes}
+          .idleSetbackOffsetGlobal=${this.idleSetbackOffset}
           .coilDryModeGlobal=${this.coilDryMode}
           .coilDryFanModeGlobal=${this.coilDryFanMode}
         ></rs-device-section>
@@ -1079,6 +1082,7 @@ export class RsRoomDetail extends LitElement {
             .valveProtectionEnabled=${this.valveProtectionEnabled}
             .coilDryEnabledGlobal=${this.coilDryEnabled}
             .coilDryMinutesGlobal=${this.coilDryMinutes}
+            .idleSetbackOffsetGlobal=${this.idleSetbackOffset}
             .coilDryModeGlobal=${this.coilDryMode}
             .coilDryFanModeGlobal=${this.coilDryFanMode}
             @device-changed=${this._onDeviceChanged}

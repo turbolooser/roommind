@@ -71,6 +71,9 @@ from .utils.device_utils import (
     MAX_BOOST_MIN,
     SETBACK_OFFSET_MAX,
     SETBACK_OFFSET_MIN,
+    IDLE_ACTIONS_BY_TYPE,
+    MAX_IDLE_SETBACK_OFFSET,
+    MIN_IDLE_SETBACK_OFFSET,
     SETPOINT_OFFSET_MAX,
     SETPOINT_OFFSET_MIN,
     VALVE_CLOSING_MODES,
@@ -85,12 +88,25 @@ _LOGGER = logging.getLogger(__name__)
 def _validate_device_idle_action(device: dict) -> dict:
     """Enforce type-specific idle_action constraints.
 
-    idle_action="low" lowers the setpoint to min_temp while keeping the
-    device in its active hvac_mode. For ACs this would cool continuously
-    toward the minimum, which is never the intent. Restrict "low" to TRVs.
+    Checked against the explicit per-type matrix in ``IDLE_ACTIONS_BY_TYPE``
+    rather than by rejecting single bad pairs, so every supported combination is
+    a deliberate, tested one:
+
+    - ``low`` is TRV-only: it lowers the setpoint to min_temp while keeping the
+      device in its active hvac_mode. On an AC that means cooling toward the
+      minimum forever, which is never the intent.
+    - ``fan_only`` is AC-only: a TRV has no fan.
+    - ``setback`` is valid for both. On an AC it keeps circulation alive; on a
+      TRV it keeps a sluggish radiator lukewarm so heat returns immediately
+      instead of after a several-minute reheat.
     """
-    if device.get("type") == "ac" and device.get("idle_action") == "low":
-        raise vol.Invalid("idle_action='low' is only supported for TRVs (type='trv')")
+    dev_type = device.get("type")
+    idle_action = device.get("idle_action")
+    allowed = IDLE_ACTIONS_BY_TYPE.get(dev_type) if isinstance(dev_type, str) else None
+    if allowed is not None and idle_action is not None and idle_action not in allowed:
+        raise vol.Invalid(
+            f"idle_action='{idle_action}' is not supported for type='{dev_type}' (allowed: {', '.join(allowed)})"
+        )
     return device
 
 
@@ -537,6 +553,8 @@ async def websocket_list_rooms(
             "valve_protection_enabled": settings.get("valve_protection_enabled", False),
             "coil_dry_enabled": settings.get("coil_dry_enabled", False),
             "coil_dry_minutes": settings.get("coil_dry_minutes", DEFAULT_COIL_DRY_MINUTES),
+            # Fork: the global setback distance, shown as the default of a device's own one
+            "idle_setback_offset": settings.get("idle_setback_offset"),
             "coil_dry_mode": settings.get("coil_dry_mode", COIL_DRY_MODE_FAN_ONLY),
             "coil_dry_fan_mode": settings.get("coil_dry_fan_mode", DEFAULT_COIL_DRY_FAN_MODE),
             "coil_dry_min_cooling_minutes": settings.get(
@@ -573,9 +591,19 @@ async def websocket_list_rooms(
                     vol.Optional("idle_fan_mode", default="low"): str,
                     # No default: devices without it keep their stored form (#255)
                     vol.Optional("setback_auto_off"): bool,
-                    # No default: missing or None = 2 K, 0 K for a direct TRV with room sensor
+                    # No default: missing or None = 2 K (fork: the global idle_setback_offset),
+                    # 0 K for a direct TRV with room sensor
                     vol.Optional("setback_offset"): vol.Any(
                         None, vol.All(vol.Coerce(float), vol.Range(min=SETBACK_OFFSET_MIN, max=SETBACK_OFFSET_MAX))
+                    ),
+                    # Fork: older per-device offset, still accepted for stored devices; applies
+                    # only while setback_offset is unset. None / absent inherits the global setting.
+                    vol.Optional("idle_setback_offset", default=None): vol.Any(
+                        None,
+                        vol.All(
+                            vol.Coerce(float),
+                            vol.Range(min=MIN_IDLE_SETBACK_OFFSET, max=MAX_IDLE_SETBACK_OFFSET),
+                        ),
                     ),
                     vol.Optional("setpoint_mode", default="proportional"): vol.In(["proportional", "direct"]),
                     vol.Optional("setpoint_offset", default=0.0): vol.All(

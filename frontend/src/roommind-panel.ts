@@ -85,6 +85,7 @@ export class RoomMindPanel extends LitElement {
   @state() private _valveProtectionEnabled = false;
   @state() private _coilDryEnabled = false;
   @state() private _coilDryMinutes = 20;
+  @state() private _idleSetbackOffset: number | null = null;
   @state() private _coilDryMode = "fan_only";
   @state() private _coilDryFanMode = "low";
   @state() private _moldDetectionEnabled = false;
@@ -556,6 +557,7 @@ export class RoomMindPanel extends LitElement {
             .controlMode=${this._controlMode}
             .coilDryEnabled=${this._coilDryEnabled}
             .coilDryMinutes=${this._coilDryMinutes}
+            .idleSetbackOffset=${this._idleSetbackOffset}
             .coilDryMode=${this._coilDryMode}
             .coilDryFanMode=${this._coilDryFanMode}
             .outdoorTemp=${this._outdoorTemp}
@@ -711,6 +713,7 @@ export class RoomMindPanel extends LitElement {
         valve_protection_enabled: boolean;
         coil_dry_enabled: boolean;
         coil_dry_minutes: number;
+        idle_setback_offset?: number | null;
         coil_dry_mode: string;
         coil_dry_fan_mode: string;
         server_time?: number;
@@ -745,6 +748,7 @@ export class RoomMindPanel extends LitElement {
       this._valveProtectionEnabled = result.valve_protection_enabled ?? false;
       this._coilDryEnabled = result.coil_dry_enabled ?? false;
       this._coilDryMinutes = result.coil_dry_minutes ?? 20;
+      this._idleSetbackOffset = result.idle_setback_offset ?? null;
       this._coilDryMode = result.coil_dry_mode ?? "fan_only";
       this._coilDryFanMode = result.coil_dry_fan_mode ?? "low";
       this._moldDetectionEnabled = result.mold_detection_enabled ?? false;
