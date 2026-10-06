@@ -81,6 +81,7 @@ from ..utils.device_utils import (
     get_device_by_eid,
     get_direct_setpoint_eids,
     get_idle_action,
+    get_idle_setback_offset,
     get_max_boosts,
     get_setback_auto_off,
     get_setback_offset,
@@ -860,11 +861,17 @@ async def async_idle_device(
     if force_off and idle_action != IDLE_ACTION_LOW:
         idle_action = IDLE_ACTION_OFF
 
+    # Fallback setpoint offset: the fork's per-device value, else the global setting mirrored into
+    # _idle_cfg by async_apply. Resolved here rather than in async_apply because
+    # _idle_cfg is module-global (one value per cycle) and cannot carry a
+    # per-device value.
+    setback_offset = get_idle_setback_offset(devices, entity_id, _idle_cfg["setback_offset"])
+
     # Fallback low setpoint (in HA display units) for devices where min_temp
     # is not effective (e.g. Wavin Sentio with min_temp=0 or high min_temp).
     fallback_temp: float | None = None
     if targets is not None and targets.heat is not None:
-        fallback_temp = celsius_to_ha_temp(hass, targets.heat - _idle_cfg["setback_offset"])
+        fallback_temp = celsius_to_ha_temp(hass, targets.heat - setback_offset)
 
     # --- LOW branch ---
     # Some TRVs (e.g. battery Zigbee valves) enter deep-sleep hibernation after

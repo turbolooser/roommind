@@ -57,6 +57,8 @@ export class RsDeviceSection extends LitElement {
   @property({ type: Boolean }) public valveProtectionEnabled = false;
   @property({ type: Boolean }) public coilDryEnabledGlobal = false;
   @property({ type: Number }) public coilDryMinutesGlobal = 20;
+  /** Fork: global idle_setback_offset, the distance of a device without its own value. */
+  @property({ type: Number }) public idleSetbackOffsetGlobal: number | null = null;
   @property({ type: String }) public coilDryModeGlobal = "fan_only";
   @property({ type: String }) public coilDryFanModeGlobal = "low";
 
@@ -1177,8 +1179,12 @@ export class RsDeviceSection extends LitElement {
 
   /** Setback distance without an own value, as the backend picks it (device_utils.get_setback_offset). */
   private _autoSetbackOffset(device: DeviceConfig): number {
+    // Fork: a stored older per-device value applies first, the global setting replaces the 2 °C
+    const legacy = device.idle_setback_offset;
+    if (typeof legacy === "number" && legacy >= 0.1 && legacy <= 10) return legacy;
     const direct = device.setpoint_mode === "direct" && !hasDirectValve(device);
-    return device.type === "trv" && direct && this.selectedTempSensor ? 0 : IDLE_SETBACK_OFFSET_C;
+    if (device.type === "trv" && direct && this.selectedTempSensor) return 0;
+    return this.idleSetbackOffsetGlobal ?? IDLE_SETBACK_OFFSET_C;
   }
 
   private _onSetbackOffsetChange(entityId: string, value: number | null): void {
@@ -1188,6 +1194,8 @@ export class RsDeviceSection extends LitElement {
         // Emptied: drop the key, so an older release still accepts the device on save
         const next: DeviceConfig = { ...d };
         delete next.setback_offset;
+        // Fork: the visible field decides from now on, the older per-device value goes
+        if (next.idle_setback_offset != null) next.idle_setback_offset = null;
         if (value === null) return next;
         return {
           ...next,
