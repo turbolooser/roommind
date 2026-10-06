@@ -60,6 +60,8 @@ export class RsSharedDeviceEditor extends LitElement {
   @property({ type: Boolean }) public climateControlActive = true;
   @property({ type: Boolean }) public valveProtectionEnabled = false;
   @property({ attribute: false }) public coilDry!: CoilDryGlobal;
+  /** Fork: global idle_setback_offset, the distance of a device without its own value. */
+  @property({ type: Number }) public idleSetbackOffsetGlobal: number | null = null;
   /** Room opened at first (the one the editor was opened from). */
   @property({ type: String }) public focusRoom = "";
   @property({ type: String }) public error = "";
@@ -562,6 +564,7 @@ export class RsSharedDeviceEditor extends LitElement {
                 r?.valve_protection_exclude?.includes(this.entityId),
               )}
               .coilDry=${this.coilDry}
+              .idleSetbackOffsetGlobal=${this.idleSetbackOffsetGlobal}
               @device-patch=${(e: CustomEvent<Partial<DeviceConfig>>) => {
                 e.stopPropagation();
                 this._patch(e.detail);

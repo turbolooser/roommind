@@ -252,6 +252,19 @@ By default the device stays on in setback however long the pause is. With **Turn
 
 While a window is open, a device in setback goes to its minimum (its maximum while cooling) instead of the setback, so it does not heat or cool into the open window. A minimum the device does not take is replaced by the value RoomMind has learned for it; the step-by-step check above does not run while the window is open. A value the device keeps by itself is accepted down to its normal setback, anything closer to the target is sent again.
 
+### The setback offset (fork)
+
+The fork adds a global default for the distance: **Idle setback offset** in the
+integration's options flow (default `2 K`). A device whose **Distance from target** is
+left empty uses that value instead of `2 K`; the `0 K` rule for a `Direct` TRV with a
+room sensor and the 2 K minimum while the room runs without the device stay as above.
+
+The useful distance follows the device type, not the room. An AC reacts within
+seconds, so `2 K` is fine. A radiator is sluggish, and `2 K` lets the room fall a full
+degree below target before heat returns: `1 K` is the practical value there. Earlier fork
+releases stored a per-device value as `idle_setback_offset`; it still applies while the
+device has no **Distance from target** of its own.
+
 ## Idle Behavior for Thermostats: Off, Low, Setback
 
 `When idle` also applies to `Thermostat` / TRV entries, with different options.
@@ -271,6 +284,44 @@ Useful for battery-powered Zigbee TRVs that enter deep sleep when set to `off` a
 ### Setback
 
 Works as for ACs (see [Setback](#setback) above): the TRV stays in heat with its setpoint at the distance below the room target, so it evens out small dips itself. A TRV in `auto` is set to `heat` with the setback. TRVs take any setpoint in their range, so RoomMind does not step towards the target for them: a TRV that still shows the raised setpoint of the run that just ended (above the target) three minutes after the setback is turned off for that pause, and nothing is remembered. A TRV that still shows an earlier target or setback, for example after the switch to eco at night, gets the setback again after ten minutes. A value the TRV shows by itself short of the target (for example a firmware minimum while the window is open) is kept and not sent again.
+
+Useful for **sluggish radiators**. With `Low` the valve closes completely, the radiator
+goes cold, and after reopening it takes minutes before heat actually reaches the room —
+the room keeps falling during that time. In one measured case (bathroom radiator,
+20 hours of valid measurement) the room gained `+0.01 K/h`, i.e. it stood still. With
+`Setback` the radiator stays lukewarm and responds immediately.
+
+The distance follows the same rules as for climate devices
+(see [The setback offset (fork)](#the-setback-offset-fork)); `1 K` is the practical value
+for a radiator.
+
+### Which one to choose
+
+| Situation | Use |
+|---|---|
+| Battery Zigbee TRV that stops reacting after being off (deep sleep) | `Low` |
+| Sluggish radiator that takes minutes to deliver heat again | `Setback` |
+| Valve should genuinely stop, reaction time does not matter | `Turn off` |
+
+`Low` remains the default and stays the right answer for deep-sleep-prone valves:
+it keeps the device awake while stopping all heat output. `Setback` keeps *some*
+heat in the radiator, so it costs a little energy in exchange for response time.
+
+### Interaction with staged idle
+
+`Idle off after minutes` (integration options) escalates a continuous setback to a
+full turn-off once the timer expires — the valve then goes to `off`, which **undoes
+what setback is for**. Two consequences for TRVs:
+
+- The default `0` means "escalate immediately", which effectively disables setback.
+  Set a high value (or leave the escalation off) when you chose setback for a
+  sluggish radiator.
+- The timer resets whenever the device is commanded back into an active mode, so a
+  room that actually heats now and then never escalates.
+
+Note that escalation sends the valve to `off` regardless of the deep-sleep concern
+behind `Low`. On a battery TRV prone to deep sleep, prefer `Low`, or keep the
+escalation disabled.
 
 ## AC Drying
 

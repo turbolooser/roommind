@@ -48,6 +48,8 @@ export class RsSharedDevices extends LitElement {
   @property({ type: Boolean }) public climateControlActive = true;
   @property({ type: Boolean }) public valveProtectionEnabled = false;
   @property({ attribute: false }) public coilDry!: CoilDryGlobal;
+  /** Fork: global idle_setback_offset, the distance of a device without its own value. */
+  @property({ type: Number }) public idleSetbackOffsetGlobal: number | null = null;
   /** Loads the rooms again after a save. */
   @property({ attribute: false }) public refresh: () => Promise<void> = async () => {};
 
@@ -114,6 +116,7 @@ export class RsSharedDevices extends LitElement {
       .climateControlActive=${this.climateControlActive}
       .valveProtectionEnabled=${this.valveProtectionEnabled}
       .coilDry=${this.coilDry}
+      .idleSetbackOffsetGlobal=${this.idleSetbackOffsetGlobal}
       .focusRoom=${view.room}
       .error=${this._error}
       @device-patch=${(e: CustomEvent<{ areaId: string; changes: Partial<DeviceConfig> }>) =>

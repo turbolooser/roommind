@@ -60,6 +60,8 @@ export class RsDeviceSection extends LitElement {
   @property({ attribute: false }) public valveProtectionExclude: Set<string> = new Set();
   @property({ type: Boolean }) public valveProtectionEnabled = false;
   @property({ attribute: false }) public coilDry!: CoilDryGlobal;
+  /** Fork: global idle_setback_offset, the distance of a device without its own value. */
+  @property({ type: Number }) public idleSetbackOffsetGlobal: number | null = null;
 
   @property({ type: Boolean }) public editing = false;
   /** Device the edit view opens with (e.g. the row the user tapped). */
@@ -682,6 +684,7 @@ export class RsDeviceSection extends LitElement {
         .valveProtectionEnabled=${this.valveProtectionEnabled}
         .valveProtectionExcluded=${this.valveProtectionExclude.has(id)}
         .coilDry=${this.coilDry}
+        .idleSetbackOffsetGlobal=${this.idleSetbackOffsetGlobal}
         @device-patch=${(e: CustomEvent<Partial<DeviceConfig>>) => this._patchDevice(id, e.detail)}
         @valve-protection-exclude=${(e: CustomEvent<{ excluded: boolean }>) =>
           this.dispatchEvent(

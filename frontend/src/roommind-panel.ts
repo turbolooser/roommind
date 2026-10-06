@@ -101,6 +101,7 @@ export class RoomMindPanel extends LitElement {
     mode: "fan_only",
     fanMode: "low",
   };
+  @state() private _idleSetbackOffset: number | null = null;
   @state() private _moldDetectionEnabled = false;
   @state() private _moldPreventionEnabled = false;
   @state() private _moldPreventionIntensity = "medium";
@@ -502,6 +503,7 @@ export class RoomMindPanel extends LitElement {
         .climateControlActive=${this._climateControlActive}
         .valveProtectionEnabled=${this._valveProtectionEnabled}
         .coilDry=${this._coilDry}
+        .idleSetbackOffsetGlobal=${this._idleSetbackOffset}
         .refresh=${this._refreshSharedDevices}
         @area-selected=${this._onAreaSelected}
       ></rs-shared-devices>
@@ -612,6 +614,7 @@ export class RoomMindPanel extends LitElement {
             .controlMode=${this._controlMode}
             .outdoorHeatingMax=${this._outdoorHeatingMax}
             .coilDry=${this._coilDry}
+            .idleSetbackOffset=${this._idleSetbackOffset}
             .outdoorTemp=${this._outdoorTemp}
             .vacationActive=${this._vacationActive}
             .vacationUntil=${this._vacationUntil}
@@ -775,6 +778,7 @@ export class RoomMindPanel extends LitElement {
         valve_protection_enabled: boolean;
         coil_dry_enabled: boolean;
         coil_dry_minutes: number;
+        idle_setback_offset?: number | null;
         coil_dry_mode: string;
         coil_dry_fan_mode: string;
         server_time?: number;
@@ -819,6 +823,7 @@ export class RoomMindPanel extends LitElement {
         mode: result.coil_dry_mode ?? "fan_only",
         fanMode: result.coil_dry_fan_mode ?? "low",
       };
+      this._idleSetbackOffset = result.idle_setback_offset ?? null;
       this._moldDetectionEnabled = result.mold_detection_enabled ?? false;
       this._moldPreventionEnabled = result.mold_prevention_enabled ?? false;
       this._moldPreventionIntensity = result.mold_prevention_intensity ?? "medium";

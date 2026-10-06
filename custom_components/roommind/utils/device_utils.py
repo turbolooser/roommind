@@ -31,6 +31,21 @@ DEFAULT_IDLE_SETBACK_OFFSET = 2.0
 # regulates on its own sensor while RoomMind idles.
 SETBACK_OFFSET_MIN = 0.0
 SETBACK_OFFSET_MAX = 10.0
+# Fork: bounds of the older per-device ``idle_setback_offset``. Upstream's
+# ``setback_offset`` (#594) now carries the per-device value and the panel edits that
+# one; a stored ``idle_setback_offset`` still applies when ``setback_offset`` is unset.
+MIN_IDLE_SETBACK_OFFSET = 0.1
+MAX_IDLE_SETBACK_OFFSET = 10.0
+
+# Idle actions each device type accepts. Stated explicitly rather than only
+# rejecting bad combinations, so the supported matrix is readable in one place:
+#   trv -> "off" / "low" / "setback"   (no fan to run; "low" for deep-sleep TRVs,
+#                                       "setback" to keep a sluggish radiator warm)
+#   ac  -> "off" / "fan_only" / "setback"  ("low" would cool toward min_temp forever)
+IDLE_ACTIONS_BY_TYPE = {
+    "trv": (IDLE_ACTION_OFF, IDLE_ACTION_LOW, IDLE_ACTION_SETBACK),
+    "ac": (IDLE_ACTION_OFF, IDLE_ACTION_FAN_ONLY, IDLE_ACTION_SETBACK),
+}
 
 # What the second valve entity of a TRV with direct valve control means (#482): a closing
 # degree (SONOFF TRVZB, closed position = 100 - value) or the opening while the TRV does
@@ -375,8 +390,9 @@ def get_setback_offset(
 ) -> float:
     """How far below the heat target (above the cool target) a setback holds the device (°C).
 
-    Unset: 0 for a direct TRV next to a room sensor, which holds the target on its own
-    (D594), else ``default`` (fork: the global ``idle_setback_offset`` setting,
+    Unset: the fork's older per-device ``idle_setback_offset`` if stored, else 0 for a
+    direct TRV next to a room sensor, which holds the target on its own (D594), else
+    ``default`` (fork: the global ``idle_setback_offset`` setting,
     ``DEFAULT_IDLE_SETBACK_OFFSET`` without it).
     """
     if device is None:
@@ -387,9 +403,46 @@ def get_setback_offset(
         value = float("nan")
     if value == value:
         return max(SETBACK_OFFSET_MIN, min(SETBACK_OFFSET_MAX, value))
+    legacy = _parse_idle_setback_offset(device.get("idle_setback_offset"))
+    if legacy is not None:
+        return legacy
     if external_sensor and device.get("type") == DEVICE_TYPE_TRV and _is_direct(device):
         return 0.0
     return default
+
+
+def get_idle_setback_offset(devices: list[dict], entity_id: str, default: float) -> float:
+    """Resolve the effective setback offset (K) for one device.
+
+    The useful offset follows the device type, not the room: an AC reacts within
+    seconds, so 2 K is fine; a radiator is sluggish, so 2 K lets the room fall a
+    full degree before heat returns and 1 K is the practical value. A room with
+    both device types needs both at once, which a per-room setting cannot express
+    — hence per device, the same level ``idle_action`` already lives on.
+
+    A missing/empty ``idle_setback_offset`` inherits ``default`` (the global
+    setting), mirroring the coil-dry sentinels. Out-of-range or unparseable
+    values fall back to ``default`` rather than raising: this runs in the control
+    loop, where a bad stored value must not stop the room from idling.
+    """
+    dev = get_device_by_eid(devices, entity_id)
+    if dev is None:
+        return default
+    offset = _parse_idle_setback_offset(dev.get("idle_setback_offset"))
+    return default if offset is None else offset
+
+
+def _parse_idle_setback_offset(raw: object) -> float | None:
+    """A stored per-device ``idle_setback_offset`` (K), None when unset, unparseable or out of range."""
+    if raw is None or raw == "" or isinstance(raw, bool):
+        return None
+    try:
+        offset = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    if not MIN_IDLE_SETBACK_OFFSET <= offset <= MAX_IDLE_SETBACK_OFFSET:
+        return None
+    return offset
 
 
 def get_direct_setpoint_eids(devices: list[dict]) -> set[str]:

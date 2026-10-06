@@ -296,6 +296,8 @@ export class RsRoomDetail extends LitElement {
   @property({ type: Boolean }) public valveProtectionEnabled = false;
   @property({ type: String }) public controlMode: "mpc" | "bangbang" = "mpc";
   @property({ attribute: false }) public coilDry!: CoilDryGlobal;
+  /** Fork: global idle_setback_offset (null = 2 °C). */
+  @property({ type: Number }) public idleSetbackOffset: number | null = null;
   @property({ attribute: false }) public outdoorTemp: number | null = null;
   /** Global "No heating above" in °C. */
   @property({ type: Number }) public outdoorHeatingMax = 22;
@@ -790,6 +792,7 @@ export class RsRoomDetail extends LitElement {
           .valveProtectionExclude=${this._valveProtectionExclude}
           .valveProtectionEnabled=${this.valveProtectionEnabled}
           .coilDry=${this.coilDry}
+          .idleSetbackOffsetGlobal=${this.idleSetbackOffset}
         ></rs-device-section>
       </rs-list-card>
 
@@ -1128,6 +1131,7 @@ export class RsRoomDetail extends LitElement {
             .valveProtectionExclude=${this._valveProtectionExclude}
             .valveProtectionEnabled=${this.valveProtectionEnabled}
             .coilDry=${this.coilDry}
+            .idleSetbackOffsetGlobal=${this.idleSetbackOffset}
             @device-changed=${this._onDeviceChanged}
             @valve-protection-exclude-toggle=${this._onValveProtectionExcludeToggle}
           ></rs-device-section>

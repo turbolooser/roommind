@@ -105,6 +105,8 @@ export class RsDeviceSettings extends LitElement {
     mode: "fan_only",
     fanMode: "low",
   };
+  /** Fork: global idle_setback_offset, the distance of a device without its own value. */
+  @property({ type: Number }) public idleSetbackOffsetGlobal: number | null = null;
 
   static styles = [tokens, inputStyles, formStyles];
 
@@ -694,13 +696,21 @@ export class RsDeviceSettings extends LitElement {
   /** Setback distance without an own value, as the backend picks it (device_utils.get_setback_offset). */
   private _autoSetbackOffset(): number {
     const { device } = this;
+    // Fork: a stored older per-device value applies first, the global setting replaces the 2 °C
+    const legacy = device.idle_setback_offset;
+    if (typeof legacy === "number" && legacy >= 0.1 && legacy <= 10) return legacy;
     const direct = device.setpoint_mode === "direct" && !hasDirectValve(device);
-    return device.type === "trv" && direct && this.hasSensor ? 0 : IDLE_SETBACK_OFFSET_C;
+    if (device.type === "trv" && direct && this.hasSensor) return 0;
+    return this.idleSetbackOffsetGlobal ?? IDLE_SETBACK_OFFSET_C;
   }
 
   /** Emptied: the key goes, so an older release still accepts the device on save. */
   private _onSetbackOffsetChange(value: number | null): void {
-    this._patch({ setback_offset: clamped(value, SETBACK_OFFSET_MIN, SETBACK_OFFSET_MAX) });
+    this._patch({
+      setback_offset: clamped(value, SETBACK_OFFSET_MIN, SETBACK_OFFSET_MAX),
+      // Fork: the visible field decides from now on, the older per-device value goes
+      ...(this.device.idle_setback_offset != null ? { idle_setback_offset: null } : {}),
+    });
   }
 
   private _onSetbackAutoOffChange(enabled: boolean): void {
