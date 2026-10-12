@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 
 from custom_components.roommind.const import DOMAIN
 from custom_components.roommind.websocket_api import (
@@ -4531,3 +4532,28 @@ async def test_save_settings_compressor_master_not_roommind_itself(ws_hass, stor
     )
     await _save_settings(ws_hass, connection, validated)
     assert connection.send_error.call_args[0][1] == "invalid_master_entity"
+
+
+# ---------------------------------------------------------------------------
+# window_pause_mode schema (fork feature)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", ["always", "heating_only", "cooling_only"])
+def test_window_pause_mode_accepted(value):
+    msg = {"id": 1, "type": "roommind/rooms/save", "area_id": "office", "window_pause_mode": value}
+    assert websocket_save_room._ws_schema(msg)["window_pause_mode"] == value
+
+
+@pytest.mark.parametrize("value", ["", "heating", "HEATING_ONLY", "nonsense", 0, None, True])
+def test_window_pause_mode_rejected(value):
+    """Anything outside the three known values must not reach the store."""
+    msg = {"id": 1, "type": "roommind/rooms/save", "area_id": "office", "window_pause_mode": value}
+    with pytest.raises(vol.Invalid):
+        websocket_save_room._ws_schema(msg)
+
+
+def test_window_pause_mode_is_optional():
+    """Omitting it leaves the room untouched — no implicit default on save."""
+    msg = {"id": 1, "type": "roommind/rooms/save", "area_id": "office"}
+    assert "window_pause_mode" not in websocket_save_room._ws_schema(msg)
