@@ -537,3 +537,28 @@ async def test_every_room_keeps_its_own_damper(store):
     await store.async_save_room("bedroom", {"devices": [_shared(damper_entities=["cover.bed"], damper_min_open=30)]})
     assert store.get_room("kitchen")["devices"] == [_shared(damper_entities=["cover.kitchen"], damper_min_open=30)]
     assert store.get_room("bedroom")["devices"][0]["damper_entities"] == ["cover.bed"]
+
+
+# ---------------------------------------------------------------------------
+# window_pause_mode (fork feature)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_window_pause_mode_defaults_to_always(store):
+    """A room saved before the feature existed keeps upstream behaviour."""
+    await store.async_load()
+    room = await store.async_save_room("living_room", {})
+    assert room["window_pause_mode"] == "always"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["always", "heating_only", "cooling_only"])
+async def test_window_pause_mode_round_trips(store, value):
+    await store.async_load()
+    room = await store.async_save_room("living_room", {"window_pause_mode": value})
+    assert room["window_pause_mode"] == value
+
+    # and survives an unrelated save
+    again = await store.async_save_room("living_room", {"comfort_heat": 21.5})
+    assert again["window_pause_mode"] == value
