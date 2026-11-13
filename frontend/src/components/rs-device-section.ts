@@ -13,7 +13,7 @@ import { localize } from "../utils/localize";
 import { openEntityInfo } from "../utils/events";
 import { tempUnit } from "../utils/temperature";
 import { hasDirectValve, heatsRoom, resolveHeatingSystemType } from "../utils/device-utils";
-import { formatNumber } from "../utils/format";
+import { formatNumber, MEASURED_DECIMALS } from "../utils/format";
 import {
   detectHeatMedium,
   devicesOfSeveralRooms,
@@ -477,7 +477,9 @@ export class RsDeviceSection extends LitElement {
     const ct = st.attributes?.current_temperature;
     // Device readings are already in Home Assistant's unit.
     const temp =
-      typeof ct === "number" ? `${formatNumber(ct, this.hass, 1)}\u00a0${tempUnit(this.hass)}` : "";
+      typeof ct === "number"
+        ? `${formatNumber(ct, this.hass, MEASURED_DECIMALS)}\u00a0${tempUnit(this.hass)}`
+        : "";
     return { text, color, temp };
   }
 
