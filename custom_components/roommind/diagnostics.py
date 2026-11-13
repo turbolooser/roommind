@@ -491,6 +491,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, config_entry: 
         "setback_limits": setback_limits.get_state(),
         # Proportional AC setpoints refused/taken since the start {entity: {"heat"|"cool": [refused, taken]}} (#624)
         "boost_limits": boost_limits.get_state(),
+        # Live valve lead {area: {"lead": min, "trim": share, "turns": n}}; settings hold the last save
+        "valve_lead": (coordinator._valve_lead_tracker.get_state() if coordinator is not None else {}),
         "presence": {
             "enabled": settings.get("presence_enabled", False),
             "persons": [aliases[pid] for pid in settings.get("presence_persons") or []],
