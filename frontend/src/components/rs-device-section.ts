@@ -889,7 +889,18 @@ export class RsDeviceSection extends LitElement {
                   single ? "single" : idleOpening ? "idle_opening" : "closing_degree",
                   (v) => this._onValveClosingModeChange(id, v),
                 )}
-              </rs-field>`
+              </rs-field>
+              <rs-number-field
+                .label=${localize("devices.valve_min_opening", l)}
+                .info=${localize("devices.valve_min_opening_info", l)}
+                suffix="%"
+                .value=${device.valve_min_opening ?? 15}
+                .min=${5}
+                .max=${100}
+                .step=${1}
+                @value-changed=${(e: CustomEvent<{ value: number }>) =>
+                  this._onValveMinOpeningChange(id, e.detail.value)}
+              ></rs-number-field>`
           : nothing
       }
       ${
@@ -1153,6 +1164,7 @@ export class RsDeviceSection extends LitElement {
         delete updated.valve_closing_entity;
         delete updated.valve_closing_mode;
         delete updated.valve_thermostat_off;
+        delete updated.valve_min_opening;
       }
       return updated;
     });
@@ -1332,6 +1344,7 @@ export class RsDeviceSection extends LitElement {
         delete updated.valve_closing_entity;
         delete updated.valve_closing_mode;
         delete updated.valve_thermostat_off;
+        delete updated.valve_min_opening;
         if (pair) [updated.valve_opening_entity, updated.valve_closing_entity] = pair;
         return updated;
       }),
@@ -1351,6 +1364,7 @@ export class RsDeviceSection extends LitElement {
           delete updated.valve_closing_entity;
           delete updated.valve_closing_mode;
           delete updated.valve_thermostat_off;
+          delete updated.valve_min_opening;
           return updated;
         }
         updated.valve_opening_entity = value;
@@ -1381,6 +1395,20 @@ export class RsDeviceSection extends LitElement {
         // The default stays unstored, so devices of everyone else keep their saved form
         if (enabled) updated.valve_thermostat_off = true;
         else delete updated.valve_thermostat_off;
+        return updated;
+      }),
+    );
+  }
+
+  private _onValveMinOpeningChange(entityId: string, value: number): void {
+    const pct = Math.max(5, Math.min(100, Math.round(value)));
+    this._fireDeviceChanged(
+      this.devices.map((d) => {
+        if (d.entity_id !== entityId) return d;
+        const updated = { ...d };
+        // The default stays unstored, like the closing mode
+        if (pct === 15) delete updated.valve_min_opening;
+        else updated.valve_min_opening = pct;
         return updated;
       }),
     );
