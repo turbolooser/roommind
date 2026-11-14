@@ -167,6 +167,7 @@ export interface DeviceConfig {
   circulate?: boolean; // shared device: its fan alone evens out the rooms between runs (#276)
   damper_entities?: string[]; // this room's dampers in the duct of a shared device
   damper_min_open?: number | null; // % of the rooms that stay open while it runs, unset = 50
+  valve_min_opening?: number; // % the valve is held at least while heating (5-100), unset = 15
 }
 
 /** A device several rooms use, as RoomMind settled it in the last cycle (#276). */

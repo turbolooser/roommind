@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from .const import DEFAULT_CONTROL_MODE, DOMAIN, HEATING_SYSTEM_RADIATOR, VERSION
 from .control.mpc_controller import _active_targets, _last_commands, _now, _sent_at, boost_limits, setback_limits
 from .control.residual_heat import residual_tau
-from .utils.device_utils import get_all_entity_ids
+from .utils.device_utils import get_all_entity_ids, get_valve_min_opening
 from .utils.history_store import DETAIL_FIELDS
 
 # v2 adds what a simulation needs to rebuild a setup (device capabilities, referenced
@@ -81,6 +81,7 @@ def _build_device_states(hass: HomeAssistant, devices: list[dict]) -> list[dict[
             "damper_entities": dev.get("damper_entities", []),
             "damper_min_open": dev.get("damper_min_open"),
             "circulate": dev.get("circulate", False),
+            "valve_min_opening": get_valve_min_opening(dev),
         }
         if state:
             attrs = state.attributes

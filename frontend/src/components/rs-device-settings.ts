@@ -48,6 +48,7 @@ const NO_VALVE: Partial<DeviceConfig> = {
   valve_closing_entity: undefined,
   valve_closing_mode: undefined,
   valve_thermostat_off: undefined,
+  valve_min_opening: undefined,
 };
 
 /** A new device type drops what only the other one takes; the backend would refuse the device. */
@@ -477,7 +478,18 @@ export class RsDeviceSettings extends LitElement {
                   single ? "single" : idleOpening ? "idle_opening" : "closing_degree",
                   (v) => this._onValveClosingModeChange(v),
                 )}
-              </rs-field>`
+              </rs-field>
+              <rs-number-field
+                .label=${localize("devices.valve_min_opening", l)}
+                .info=${localize("devices.valve_min_opening_info", l)}
+                suffix="%"
+                .value=${device.valve_min_opening ?? 15}
+                .min=${5}
+                .max=${100}
+                .step=${1}
+                @value-changed=${(e: CustomEvent<{ value: number }>) =>
+                  this._onValveMinOpeningChange(e.detail.value)}
+              ></rs-number-field>`
           : nothing
       }
       ${
@@ -787,6 +799,12 @@ export class RsDeviceSettings extends LitElement {
   /** The default stays unstored, so devices of everyone else keep their saved form. */
   private _onValveThermostatOffChange(enabled: boolean): void {
     this._patch({ valve_thermostat_off: enabled || undefined });
+  }
+
+  /** Fork: the default stays unstored, like the closing mode. */
+  private _onValveMinOpeningChange(value: number): void {
+    const pct = Math.max(5, Math.min(100, Math.round(value)));
+    this._patch({ valve_min_opening: pct === 15 ? undefined : pct });
   }
 
   private _onValveClosingModeChange(value: string): void {

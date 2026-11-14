@@ -84,6 +84,8 @@ from .utils.device_utils import (
     SETPOINT_OFFSET_MAX,
     SETPOINT_OFFSET_MIN,
     VALVE_CLOSING_MODES,
+    VALVE_MIN_OPENING_MAX_PCT,
+    VALVE_MIN_OPENING_MIN_PCT,
     ValveEntities,
     get_device_by_eid,
     get_valve_entities,
@@ -153,7 +155,7 @@ def _validate_device_valve(device: dict) -> dict:
     ``valve_closing_mode`` ``single`` (#537).
     """
     opening, closing = device.get("valve_opening_entity"), device.get("valve_closing_entity")
-    if (opening or closing) and device.get("type") != "trv":
+    if (opening or closing or device.get("valve_min_opening") is not None) and device.get("type") != "trv":
         raise vol.Invalid("direct valve control is only supported for TRVs (type='trv')")
     if device.get("valve_closing_entity") and device.get("valve_closing_entity") == device.get("valve_opening_entity"):
         raise vol.Invalid("valve_opening_entity and valve_closing_entity must differ")
@@ -643,6 +645,10 @@ _DEVICE_SCHEMA = vol.Schema(
             vol.Optional("valve_closing_mode"): vol.In(VALVE_CLOSING_MODES),
             # The TRV stays off while its valve is held (#537); no default, as above
             vol.Optional("valve_thermostat_off"): bool,
+            # Fork, no default either: a missing floor is the global one (15 %)
+            vol.Optional("valve_min_opening"): vol.All(
+                vol.Coerce(int), vol.Range(min=VALVE_MIN_OPENING_MIN_PCT, max=VALVE_MIN_OPENING_MAX_PCT)
+            ),
             # The fan alone evens out the rooms of a shared device; no default, as above
             vol.Optional("circulate"): bool,
             # An AC next to another heat source that never heats; no default, as above
