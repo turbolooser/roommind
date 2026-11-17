@@ -97,7 +97,13 @@ from ..utils.device_utils import (
     valve_min_fraction,
 )
 from ..utils.temp_utils import celsius_delta_to_ha, celsius_to_ha_temp
-from .direct_valve import async_release_valve, async_set_valve, clear_valve_cache, held_off_opening
+from .direct_valve import (
+    async_cancel_kick,
+    async_release_valve,
+    async_set_valve,
+    clear_valve_cache,
+    held_off_opening,
+)
 from .mpc_optimizer import (
     MPCOptimizer,
     MPCPlan,
@@ -3811,6 +3817,7 @@ class MPCController:
         """
         valve = self._valve_entities.get(eid)
         if valve is not None and valve.kick:
+            await async_cancel_kick(eid)
             await self._async_release_valve(eid)
 
     async def _call_and_record(
