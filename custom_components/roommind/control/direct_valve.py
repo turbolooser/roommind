@@ -22,16 +22,24 @@ ever more rarely up to ``VALVE_RESEND_MAX_SECONDS``; so does a release, also one
 once (room deleted or resting, entities removed): every cycle checks the releases still on
 record. For a valve no room configures any more that ends after
 ``VALVE_RELEASE_UNCONFIGURED_RESENDS`` sends. Not after unload: no cycle runs then.
+
+Fork: the TRV-ZBT only moves its motor when its own thermostat changes state (idle <->
+heat); a new opening written in either state is ignored (hand test 17.11.2026). With
+``kick`` the valve gets the "kick" of the vtherm_quirks quirk ``sonoff_trv_zbt``
+(bontiv/vtherm_quirks a64b9330): idle = opening - 1, then a fake cold and hot room
+temperature on ``external_temperature_input`` for a few seconds each, then the saved value.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import time
 from typing import NamedTuple
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
 from ..const import (
     VALVE_DEADBAND_PCT,
@@ -57,10 +65,11 @@ class _Held(NamedTuple):
     idle_opening: bool = False
     thermostat_off: bool = False  # the TRV stays off while its valve is held (#537)
     resends: int = 0  # sends in a row of a position the degree entities did not show (#640)
+    kick: bool = False  # fork: TRV-ZBT kick, the idle opening is held one below the opening
 
     @property
     def valve(self) -> ValveEntities:
-        return ValveEntities(self.opening_eid, self.closing_eid, self.idle_opening)
+        return ValveEntities(self.opening_eid, self.closing_eid, self.idle_opening, self.kick)
 
 
 class _Release(NamedTuple):
@@ -85,6 +94,19 @@ _checked: dict[str, bool] = {}
 _single_written: set[str] = set()
 # set on unload: a cycle still running must not pin a valve again
 _stopped = False
+
+# Kick (fork, quirk sonoff_trv_zbt): options at the quirk's defaults, hot_step on
+KICK_DELTA = 2.0  # K
+KICK_PULSE_SECONDS = 5.0
+KICK_SETTLE_SECONDS = 2.0  # the cycle's setpoint/mode calls land first
+KICK_WAIT_HEAT_SECONDS = 15.0  # leaving off: the kick waits for the TRV state (quirk _wait_heat)
+KICK_EXTERNAL_RANGE = (0.0, 99.9)
+KICK_REMOTE_OPTION = "remote_temperature"
+KICK_LOCAL_OPTION = "local_temperature"
+# climate entity -> running kick task / opening of the last kick / a kick asked during one
+_kick_tasks: dict[str, asyncio.Task] = {}
+_kick_opening: dict[str, int] = {}
+_kick_pending: set[str] = set()
 
 
 def _now() -> float:
@@ -116,6 +138,11 @@ def clear_valve_cache() -> None:
     _single_written.clear()
     _write_backoff.clear()
     _stopped = False
+    for task in _kick_tasks.values():
+        task.cancel()
+    _kick_tasks.clear()
+    _kick_opening.clear()
+    _kick_pending.clear()
 
 
 def _number_range(hass: HomeAssistant, entity_id: str) -> tuple[float, float, float] | None:
@@ -177,9 +204,16 @@ def _tolerance(lo: float, hi: float, step: float) -> float:
     return max(step / 2, (hi - lo) / 100)
 
 
+def _closing_pct(pct: int, idle_opening: bool, kick: bool) -> int:
+    """What the second degree entity holds for opening ``pct`` (fork: one below it with ``kick``)."""
+    if not idle_opening:
+        return 100 - pct
+    return max(0, pct - 1) if kick else pct
+
+
 def _degrees_shown(hass: HomeAssistant, held: _Held) -> tuple[bool | None, bool | None]:
     """Whether the opening and closing entity show the position ``held``."""
-    closing_pct = held.pct if held.idle_opening else 100 - held.pct
+    closing_pct = _closing_pct(held.pct, held.idle_opening, held.kick)
     return _shows(hass, held.opening_eid, held.pct), _shows(hass, held.closing_eid, closing_pct)
 
 
@@ -235,6 +269,7 @@ async def async_set_valve(
     urgent: bool = False,
     idle_opening: bool = False,
     thermostat_off: bool = False,
+    kick: bool = False,
 ) -> None:
     """Hold the valve at ``opening_pct`` (0-100).
 
@@ -254,6 +289,8 @@ async def async_set_valve(
 
     ``thermostat_off``: the caller keeps the TRV switched off while the valve is held
     (#537); a hand-back then switches it on again.
+
+    ``kick`` (fork, TRV-ZBT): idle = opening - 1 and a kick after every new opening.
     """
     if _stopped:
         return
@@ -263,7 +300,8 @@ async def async_set_valve(
     resend = False
     resends = 0
     arrived = (False, False)  # degrees a resend leaves alone: they show the held position
-    if held is not None and held.valve == (opening_eid, closing_eid, idle_opening):
+    # Fork: switching the kick on or off changes the idle degree, so it is part of the held valve
+    if held is not None and held.valve == (opening_eid, closing_eid, idle_opening, kick and idle_opening):
         target_moved = target is not None and (held.target is None or abs(target - held.target) > 0.05)
         resend = single and _now() - held.at >= VALVE_SINGLE_RESEND_SECONDS
         if not single and _now() - held.at >= _resend_due(held.resends):
@@ -296,18 +334,21 @@ async def async_set_valve(
         _single_written.add(climate_eid)
         results = [await _async_set_number(hass, opening_eid, pct, area_id, force=True, backoff=True)]
     else:
+        idle = _closing_pct(pct, idle_opening, kick)
         results = [
             arrived[0] or await _async_set_number(hass, opening_eid, pct, area_id, backoff=True),
-            arrived[1]
-            or await _async_set_number(hass, closing_eid, pct if idle_opening else 100 - pct, area_id, backoff=True),
+            arrived[1] or await _async_set_number(hass, closing_eid, idle, area_id, backoff=True),
         ]
     if None in results:
         # Try again next cycle; a half-applied position is not remembered as held
         _valve_sent.pop(climate_eid, None)
         return
     _valve_sent[climate_eid] = _Held(
-        _now(), pct, target, opening_eid, closing_eid, idle_opening, thermostat_off, resends
+        _now(), pct, target, opening_eid, closing_eid, idle_opening, thermostat_off, resends, kick and idle_opening
     )
+    if kick and idle_opening:
+        # A resend means the degrees had not arrived: the TRV-ZBT only moves with a kick
+        request_kick(hass, climate_eid, pct, area_id, force=resends > 0)
 
 
 async def async_release_valve(
@@ -320,6 +361,7 @@ async def async_release_valve(
     hand_back: bool = False,
     idle_opening: bool = False,
     once: bool = False,
+    kick: bool = False,
 ) -> None:
     """Hand the valve back to the TRV: both degrees to their maximum, the device default.
 
@@ -341,6 +383,8 @@ async def async_release_valve(
 
     A release that failed waits before it goes out again (#626), like a held position.
     ``once``: nobody asks for it again (unload, a save that drops the valve), it goes out now.
+
+    ``kick`` (fork, TRV-ZBT): the new degrees are kicked in too, unless the TRV is off.
     """
     if once:
         _write_backoff.forget(opening_eid)
@@ -369,10 +413,12 @@ async def async_release_valve(
     _single_written.discard(climate_eid)
     _checked[climate_eid] = idle_opening
     if held is not None and closing_eid:
-        held_closing = held.pct if held.idle_opening else 100 - held.pct
+        held_closing = _closing_pct(held.pct, held.idle_opening, held.kick)
         _releasing[climate_eid] = _Release(
             _now(), 0, opening_eid, closing_eid, idle_opening, before, (held.pct, held_closing), area_id
         )
+    if kick and idle_opening and True in results:
+        request_kick(hass, climate_eid, 100, area_id, force=True)
     if hand_back and held is not None and held.target is not None:
         try:
             await async_device_call(
@@ -495,3 +541,132 @@ async def async_release_all_valves(hass: HomeAssistant, configured: dict[str, Va
             )
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Releasing the valve of '%s' on unload failed", climate_eid, exc_info=True)
+
+
+# --- kick (fork): quirk sonoff_trv_zbt of bontiv/vtherm_quirks -----------------------------
+
+
+def _device_entity(hass: HomeAssistant, climate_eid: str, domain: str, name: str) -> str | None:
+    """Entity ``name`` (Z2M expose) of the climate's device, like the quirk's role discovery."""
+    registry = er.async_get(hass)
+    entry = registry.async_get(climate_eid)
+    if entry is None or entry.device_id is None:
+        return None
+    for candidate in er.async_entries_for_device(registry, entry.device_id, include_disabled_entities=True):
+        uid = candidate.unique_id or ""
+        if candidate.domain == domain and (f"_{name}_" in uid or uid.endswith(f"_{name}")):
+            return str(candidate.entity_id)
+    return None
+
+
+def request_kick(hass: HomeAssistant, climate_eid: str, opening: int, area_id: str, *, force: bool = False) -> None:
+    """Ask for a kick. The same opening is not kicked twice; asks during a kick make one pending kick."""
+    if not force and _kick_opening.get(climate_eid) == opening:
+        return
+    _kick_opening[climate_eid] = opening
+    task = _kick_tasks.get(climate_eid)
+    if task is not None and not task.done():
+        _kick_pending.add(climate_eid)
+        return
+    _kick_tasks[climate_eid] = hass.async_create_background_task(
+        _async_kick_loop(hass, climate_eid, area_id), f"roommind valve kick {climate_eid}"
+    )
+
+
+async def async_cancel_kick(climate_eid: str) -> None:
+    """Cancel the kick and the pending one, return once the temperature is restored."""
+    _kick_pending.discard(climate_eid)
+    _kick_opening.pop(climate_eid, None)
+    task = _kick_tasks.pop(climate_eid, None)
+    if task is not None and not task.done():
+        task.cancel()
+        await asyncio.wait([task])
+
+
+async def _async_kick_loop(hass: HomeAssistant, climate_eid: str, area_id: str) -> None:
+    while True:
+        _kick_pending.discard(climate_eid)
+        await asyncio.sleep(KICK_SETTLE_SECONDS)
+        await _async_kick_once(hass, climate_eid, area_id)
+        if climate_eid not in _kick_pending:
+            return
+
+
+async def _async_write(hass: HomeAssistant, domain: str, service: str, data: dict, area_id: str) -> bool:
+    try:
+        await async_device_call(hass, domain, service, data)
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("Area '%s': valve kick %s.%s(%s) failed", area_id, domain, service, data, exc_info=True)
+        return False
+    return True
+
+
+async def _async_kick_once(hass: HomeAssistant, climate_eid: str, area_id: str) -> None:
+    """One kick: a fake cold room, then a fake warm one, so the TRV changes state and moves.
+
+    The quirk's cold pulse alone (hot_step off) moves a TRV that idles. RoomMind holds the
+    valve with a setpoint above the room, so the TRV already heats: the hot step (quirk
+    option ``hot_step``) makes it idle, the restored room makes it heat again.
+    """
+    waited = 0.0
+    state = hass.states.get(climate_eid)
+    while state is not None and state.state == "off" and waited < KICK_WAIT_HEAT_SECONDS:
+        await asyncio.sleep(1.0)
+        waited += 1.0
+        state = hass.states.get(climate_eid)
+    try:
+        setpoint = float(state.attributes.get("temperature")) if state is not None else None
+    except (TypeError, ValueError):
+        setpoint = None
+    external = _device_entity(hass, climate_eid, "number", "external_temperature_input")
+    select = _device_entity(hass, climate_eid, "select", "temperature_sensor_select")
+    if (
+        state is None
+        or state.state in ("off", "unavailable", "unknown")
+        or setpoint is None
+        or external is None
+        or select is None
+    ):
+        _LOGGER.debug(
+            "Area '%s': kick of '%s' aborted (state %s, setpoint %s, external %s, select %s)",
+            area_id,
+            climate_eid,
+            None if state is None else state.state,
+            setpoint,
+            external,
+            select,
+        )
+        _kick_opening.pop(climate_eid, None)
+        return
+    select_state = hass.states.get(select)
+    was_external = select_state is not None and select_state.state == KICK_REMOTE_OPTION
+    saved = None
+    if was_external:
+        saved = _current(hass, external)
+    lo, hi = KICK_EXTERNAL_RANGE
+    cold = round(min(hi, max(lo, setpoint - KICK_DELTA)), 1)
+    hot = round(min(hi, max(lo, setpoint + KICK_DELTA)), 1)
+    written: float | None = None
+    _LOGGER.debug("Area '%s': kick of '%s', setpoint %s", area_id, climate_eid, setpoint)
+    # From the first write on the finally restores the temperature, whatever happens
+    try:
+        if await _async_write(hass, "number", "set_value", {"entity_id": external, "value": cold}, area_id):
+            written = cold
+        if not was_external:
+            await _async_write(
+                hass, "select", "select_option", {"entity_id": select, "option": KICK_REMOTE_OPTION}, area_id
+            )
+        await asyncio.sleep(KICK_PULSE_SECONDS)
+        if await _async_write(hass, "number", "set_value", {"entity_id": external, "value": hot}, area_id):
+            written = hot
+        await asyncio.sleep(KICK_PULSE_SECONDS)
+    finally:
+        if not was_external:
+            await _async_write(
+                hass, "select", "select_option", {"entity_id": select, "option": KICK_LOCAL_OPTION}, area_id
+            )
+        elif saved is not None:
+            current = _current(hass, external)
+            # Someone else fed a newer room temperature meanwhile: that one stays
+            if written is None or current is None or abs(current - written) < 0.05:
+                await _async_write(hass, "number", "set_value", {"entity_id": external, "value": saved}, area_id)
