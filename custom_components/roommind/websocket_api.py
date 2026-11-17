@@ -606,6 +606,8 @@ async def websocket_list_rooms(
                     vol.Optional("valve_closing_mode"): vol.In(VALVE_CLOSING_MODES),
                     # The TRV stays off while its valve is held (#537); no default, as above
                     vol.Optional("valve_thermostat_off"): bool,
+                    # Fork: TRV-ZBT valve kick, off unless set
+                    vol.Optional("valve_kick"): bool,
                     # No default either: a missing floor is the global one (15 %)
                     vol.Optional("valve_min_opening"): vol.All(
                         vol.Coerce(int), vol.Range(min=VALVE_MIN_OPENING_MIN_PCT, max=VALVE_MIN_OPENING_MAX_PCT)

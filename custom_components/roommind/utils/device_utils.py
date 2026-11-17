@@ -404,6 +404,7 @@ class ValveEntities(NamedTuple):
     opening: str
     closing: str  # "" in ``single`` mode: the TRV has no second entity (#537)
     idle_opening: bool = False  # ``closing`` is the opening while idle, not a closing degree (#482)
+    kick: bool = False  # fork: TRV-ZBT valve kick (quirk sonoff_trv_zbt), only with idle_opening
 
 
 def get_valve_entities(devices: list[dict]) -> dict[str, ValveEntities]:
@@ -421,8 +422,12 @@ def get_valve_entities(devices: list[dict]) -> dict[str, ValveEntities]:
         if d.get("valve_closing_mode") == VALVE_SINGLE:
             result[eid] = ValveEntities(d["valve_opening_entity"], "")
         else:
+            idle_opening = d.get("valve_closing_mode") == VALVE_IDLE_OPENING
             result[eid] = ValveEntities(
-                d["valve_opening_entity"], d["valve_closing_entity"], d.get("valve_closing_mode") == VALVE_IDLE_OPENING
+                d["valve_opening_entity"],
+                d["valve_closing_entity"],
+                idle_opening,
+                idle_opening and bool(d.get("valve_kick")),
             )
     return result
 
