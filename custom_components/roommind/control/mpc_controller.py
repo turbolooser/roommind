@@ -3368,6 +3368,7 @@ class MPCController:
                         await self._async_hold_retarget(cmd.entity_id, targets, current_temp)
                     continue
                 if cmd.entity_id in _forced_off and cmd.active:
+                    await self._async_release_before_idle(cmd.entity_id)
                     await async_idle_device(
                         self.hass,
                         cmd.entity_id,
@@ -3446,6 +3447,7 @@ class MPCController:
                         # (e.g. 19.3 -> 19.5) could nudge the valve open on
                         # sensor fluctuation, causing a mechanical twitch
                         # and unnecessary heat demand. (#168)
+                        await self._async_release_before_idle(cmd.entity_id)
                         await async_idle_device(
                             self.hass,
                             cmd.entity_id,
@@ -3483,6 +3485,7 @@ class MPCController:
                         await self._async_hold_retarget(eid, targets, current_temp)
                     continue
                 if eid in _forced_off:
+                    await self._async_release_before_idle(eid)
                     await async_idle_device(
                         self.hass,
                         eid,
@@ -3626,6 +3629,7 @@ class MPCController:
                         await self._async_hold_retarget(eid, targets, current_temp)
                     continue
                 if eid in _forced_off:
+                    await self._async_release_before_idle(eid)
                     await async_idle_device(
                         self.hass,
                         eid,
@@ -3639,6 +3643,7 @@ class MPCController:
                     )
                     await self._async_release_valve(eid)
                     continue
+                await self._async_release_before_idle(eid)
                 await self._call("set_hvac_mode", {"entity_id": eid, "hvac_mode": "off"})
                 await self._async_release_valve(eid)
         elif mode == MODE_IDLE:
@@ -3657,6 +3662,7 @@ class MPCController:
                     if not await self._async_hold_valve(eid, targets):
                         await self._async_hold_retarget(eid, targets, current_temp)
                     continue
+                await self._async_release_before_idle(eid)
                 if await async_idle_device(
                     self.hass,
                     eid,
@@ -3744,6 +3750,7 @@ class MPCController:
                 target=target,
                 idle_opening=valve.idle_opening,
                 thermostat_off=eid in self._valve_off_eids,
+                kick=valve.kick,
             )
 
     async def _async_drive_valve_only(self, eid: str, power_fraction: float, target: float) -> bool:
@@ -3778,6 +3785,7 @@ class MPCController:
             urgent=True,
             idle_opening=valve.idle_opening,
             thermostat_off=eid in self._valve_off_eids,
+            kick=valve.kick,
         )
         return True
 
@@ -3786,8 +3794,24 @@ class MPCController:
         valve = self._valve_entities.get(eid)
         if valve is not None:
             await async_release_valve(
-                self.hass, eid, valve.opening, valve.closing, area_id=self._area_id, idle_opening=valve.idle_opening
+                self.hass,
+                eid,
+                valve.opening,
+                valve.closing,
+                area_id=self._area_id,
+                idle_opening=valve.idle_opening,
+                kick=valve.kick,
             )
+
+    async def _async_release_before_idle(self, eid: str) -> None:
+        """Fork, valve kick: idle 0 reaches the TRV-ZBT before it may go off (quirk sonoff_trv_zbt).
+
+        Off, the TRV-ZBT moves to its idle opening; with the held opening still there the
+        valve would stay open. Valves without kick keep the old order.
+        """
+        valve = self._valve_entities.get(eid)
+        if valve is not None and valve.kick:
+            await self._async_release_valve(eid)
 
     async def _call_and_record(
         self, eid: str, record: tuple[float | None, float | None], *args: Any, **kwargs: Any
