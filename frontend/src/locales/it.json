@@ -1356,5 +1356,7 @@
   "shared.status_self": "Nessuna delle stanze ha un sensore, quindi il dispositivo si regola con la propria misura.",
   "shared.status_one_room": "Il controllo clima è attivo in meno di due di queste stanze, quindi il dispositivo non funziona per più stanze.",
   "shared.status_pending": "RoomMind subentra entro mezzo minuto.",
-  "shared.status_unavailable": "Non disponibile: Home Assistant non raggiunge {entity}."
+  "shared.status_unavailable": "Non disponibile: Home Assistant non raggiunge {entity}.",
+  "settings.target_temp_step": "Passo dei pulsanti + / −",
+  "settings.target_temp_step_hint": "Per le temperature obiettivo di stanze, programmi e scheda della dashboard. I valori digitati restano esatti."
 }
