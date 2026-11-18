@@ -16,13 +16,7 @@ import {
 import { formatHours, formatMinutes, formatPercent, formatRemaining } from "../utils/format";
 import { modeStyles } from "../styles/shared-mode-styles";
 import { srOnly, tokens } from "../styles/tokens";
-import {
-  formatTempLocale,
-  tempUnit,
-  toCelsius,
-  toDisplay,
-  usesFahrenheit,
-} from "../utils/temperature";
+import { formatTempLocale, targetStep, tempUnit, toCelsius, toDisplay } from "../utils/temperature";
 import { MAX_TARGET_TEMP_C, MIN_TARGET_TEMP_C } from "../utils/temperature";
 import { acceptEntry, formatEntry, stepOnGrid } from "../utils/number-entry";
 import { serverNow } from "../utils/server-clock";
@@ -711,7 +705,8 @@ export class RoomMindRoomCard extends LitElement {
     const shown = toDisplay(valueC, this.hass);
     const min = Math.ceil(toDisplay(MIN_TARGET_TEMP_C, this.hass));
     const max = Math.floor(toDisplay(MAX_TARGET_TEMP_C, this.hass));
-    const step = usesFahrenheit(this.hass) ? 1 : 0.5;
+    // Fork: the +/- step setting (target_temp_step) instead of a fixed 0.5 °C / 1 °F
+    const step = targetStep(this.hass);
     const text = formatEntry(shown, l);
     const move = (dir: 1 | -1) =>
       onChange(toCelsius(stepOnGrid(shown, step, dir, min, max), this.hass));
