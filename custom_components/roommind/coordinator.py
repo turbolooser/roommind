@@ -54,6 +54,7 @@ from .const import (
     DEFAULT_PV_SURPLUS_MIN_W,
     DEFAULT_VACATION_ACTION,
     DEFAULT_VACATION_FROST_TEMP,
+    DEFAULT_WINDOW_FROST_TEMP,
     DEMAND_DOWN_SETTLED_DELTA,
     DOMAIN,
     HEATING_BOOST_TARGET,
@@ -418,6 +419,16 @@ def _orchestrated_training_power(heat_source_plan: HeatSourcePlan) -> float:
 
 # Marks a room without a shared device in _observe_and_train(): it gets what it commands
 _OWN_MODE = object()
+
+
+def _window_frost_temp(settings: dict) -> float | None:
+    """Frost floor (°C) for heating setbacks during a window pause; None when disabled (0)."""
+    value = settings.get("window_frost_temp", DEFAULT_WINDOW_FROST_TEMP)
+    try:
+        temp = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_WINDOW_FROST_TEMP
+    return temp if temp > 0 else None
 
 
 def _window_pause_applies(room: dict, mode: str) -> bool:
@@ -2555,6 +2566,7 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                     window_open=window_open,
                     shared_eids=shared_eids,
                     resumed=coil_dry.resumed,
+                    window_frost_temp=_window_frost_temp(settings) if window_open else None,
                 )
             except Exception:  # noqa: BLE001
                 _LOGGER.warning(

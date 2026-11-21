@@ -865,6 +865,7 @@ async def async_idle_device(
     window_open: bool = False,
     room_running: bool = False,
     resumed: ResumedMode | None = None,
+    frost_temp: float | None = None,
 ) -> bool:
     """Idle a climate device per its configured idle_action.
 
@@ -899,6 +900,11 @@ async def async_idle_device(
     whose sensor reads the warm layer under the ceiling does not restart while
     the room is still inside the setback.
 
+    ``frost_temp`` (°C, fork) is set while an open window pauses the room: a
+    heating setback goes down to it instead of target - offset, and so does the
+    fallback setpoint of a device without an off mode. It never raises a lower
+    setback. None keeps the plain setback.
+
     ``force_off`` marks an explicit user request to shut the room down
     (schedule_off_action / presence_away_action = "off").  It outranks the
     per-device idle_action, which only expresses "no heat/cool demand right
@@ -921,7 +927,10 @@ async def async_idle_device(
     # is not effective (e.g. Wavin Sentio with min_temp=0 or high min_temp).
     fallback_temp: float | None = None
     if targets is not None and targets.heat is not None:
-        fallback_temp = celsius_to_ha_temp(hass, targets.heat - setback_offset)
+        fallback_c = targets.heat - setback_offset
+        if frost_temp is not None:
+            fallback_c = min(fallback_c, frost_temp)
+        fallback_temp = celsius_to_ha_temp(hass, fallback_c)
 
     # --- LOW branch ---
     # Some TRVs (e.g. battery Zigbee valves) enter deep-sleep hibernation after
@@ -1019,7 +1028,11 @@ async def async_idle_device(
         ha_t = celsius_to_ha_temp(hass, setback_temp)
         min_t = state.attributes.get("min_temp")
         max_t = state.attributes.get("max_temp")
-        if window_open and side_hvac == "heat" and min_t is not None:
+        if side_hvac == "heat" and frost_temp is not None:
+            # Fork: the frost floor (window_frost_temp) replaces the device minimum while a
+            # window is open; it never raises a lower setback. 0 in the options = upstream's minimum.
+            ha_t = min(ha_t, celsius_to_ha_temp(hass, frost_temp))
+        elif window_open and side_hvac == "heat" and min_t is not None:
             ha_t = float(min_t)
         elif window_open and side_hvac == "cool" and max_t is not None:
             ha_t = float(max_t)
@@ -2246,6 +2259,7 @@ class MPCController:
         self.valve_feedback: tuple[float, float] | None = None
         self._idle_targets: TargetTemps | None = None
         self._force_off = False
+        self._window_frost_temp: float | None = None
         # Strictest heat / cool target within the MPC guard window (set by _evaluate_mpc)
         self._lead_heat: float | None = None
         self._lead_cool: float | None = None
@@ -3082,6 +3096,7 @@ class MPCController:
         window_open: bool = False,
         shared_eids: frozenset[str] = frozenset(),
         resumed: dict[str, ResumedMode] | None = None,
+        window_frost_temp: float | None = None,
     ) -> None:
         """Apply the determined mode with proportional valve control.
 
@@ -3100,6 +3115,9 @@ class MPCController:
         ``compressor_group_modes`` gives a Managed auto room's units the group's mode
         instead of heat_cool (#533).
         ``resumed``: setback units going back to their mode after coil drying (#685).
+
+        ``window_frost_temp`` (fork) is the frost floor for heating setbacks while an
+        open window pauses the room; None outside a window pause.
         """
         _forced_on = compressor_forced_on or set()
         _forced_off = compressor_forced_off or set()
@@ -3117,6 +3135,7 @@ class MPCController:
         # after backward-compat conversion so legacy callers get a TargetTemps.
         self._idle_targets = targets
         self._force_off = force_off
+        self._window_frost_temp = window_frost_temp
         self._conflicting_modes = compressor_conflicting_modes or {}
         _group_modes = compressor_group_modes or {}
         self.setback_eids = []
@@ -3204,6 +3223,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3232,6 +3252,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3500,6 +3521,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3554,6 +3576,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3612,6 +3635,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3644,6 +3668,7 @@ class MPCController:
                         targets=targets,
                         use_setpoint_offset=self.has_external_sensor,
                         head_offset=self._head_offset(eid, "idle"),
+                        frost_temp=self._window_frost_temp,
                         release_setback=self._group_conflicts(eid),
                         room_running=True,
                     )
@@ -3677,6 +3702,7 @@ class MPCController:
                     targets=targets,
                     use_setpoint_offset=self.has_external_sensor,
                     head_offset=self._head_offset(eid, "idle"),
+                    frost_temp=self._window_frost_temp,
                     force_off=force_off,
                     release_setback=self._release_setback_for(eid, sitting_out, no_heat),
                     window_open=window_open,
@@ -3733,6 +3759,7 @@ class MPCController:
             targets=targets,
             use_setpoint_offset=self.has_external_sensor,
             head_offset=self._head_offset(eid, "idle"),
+            frost_temp=self._window_frost_temp,
             force_off=self._force_off,
             release_setback=_SETBACK_RELEASE_ALL | self._group_conflicts(eid),
         )
@@ -4310,6 +4337,7 @@ class MPCController:
                 targets=self._idle_targets,
                 use_setpoint_offset=self.has_external_sensor,
                 head_offset=self._head_offset(eid, "idle"),
+                frost_temp=self._window_frost_temp,
                 force_off=self._force_off,
                 release_setback=self._group_conflicts(eid),
                 room_running=True,
