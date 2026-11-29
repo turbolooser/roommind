@@ -1350,5 +1350,16 @@
   "shared.status_self": "Żadne z pomieszczeń nie ma czujnika, więc urządzenie reguluje się według własnego odczytu.",
   "shared.status_one_room": "Sterowanie jest włączone w mniej niż dwóch z tych pomieszczeń, więc urządzenie nie pracuje dla kilku pomieszczeń.",
   "shared.status_pending": "RoomMind przejmie sterowanie w ciągu pół minuty.",
-  "shared.status_unavailable": "Niedostępne: Home Assistant nie ma dostępu do {entity}."
+  "shared.status_unavailable": "Niedostępne: Home Assistant nie ma dostępu do {entity}.",
+  "devices.window_pause_mode": "Okno wstrzymuje sterowanie",
+  "devices.window_pause_always": "Zawsze",
+  "devices.window_pause_heating_only": "Tylko podczas grzania",
+  "devices.window_pause_cooling_only": "Tylko podczas chłodzenia",
+  "devices.idle_action_setback_trv_hint": "W spoczynku utrzymuje zawór na poziomie celu minus przesunięcie, zamiast zamykać go całkowicie. Dla wolnych grzejników: grzejnik pozostaje letni i od razu oddaje ciepło, zamiast nagrzewać się przez kilka minut.",
+  "devices.idle_setback_offset": "Obniż o",
+  "devices.idle_setback_offset_helper": "Puste = ustawienie globalne. Zwykle 1 K dla grzejników, 2 K dla klimatyzatorów.",
+  "devices.valve_min_opening": "Minimalne otwarcie podczas grzania",
+  "devices.valve_min_opening_info": "Najmniejsze otwarcie zaworu, które RoomMind utrzymuje podczas grzania (domyślnie 15 %). Jeśli grzejnik oddaje prawie pełne ciepło już przy małym otwarciu, temperatura w pokoju waha się wokół celu: zmniejsz wartość po zmierzeniu, od jakiego procentu zawór przepuszcza wodę. Nie poniżej 5 % (mniejsze kroki nie są wysyłane). Przy kilku zaworach w pokoju obowiązuje najwyższa wartość.",
+  "settings.target_temp_step": "Krok przycisków + / −",
+  "settings.target_temp_step_hint": "Dla temperatur docelowych w pokojach, harmonogramach i na karcie panelu. Wpisane wartości pozostają dokładne."
 }
