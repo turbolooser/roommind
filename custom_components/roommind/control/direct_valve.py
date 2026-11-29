@@ -206,6 +206,7 @@ async def async_set_valve(
     single = not closing_eid
     pct = int(round(min(100.0, max(0.0, opening_pct))))
     held = _valve_sent.get(climate_eid)
+    resend = False
     if held is not None and (held.opening_eid, held.closing_eid, held.idle_opening) == (
         opening_eid,
         closing_eid,
