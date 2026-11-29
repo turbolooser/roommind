@@ -20,7 +20,7 @@ This fork only adds a layer of tuning on top, specifically for running several A
 
 **→ Full feature documentation, screenshots and how-it-works: see the [upstream README](https://github.com/snazzybean/roommind#readme).**
 
-**Upstream base of this release:** fork `2.0.1.3` is built on upstream **`v2.0.1`** (commit [`9655b4a`](https://github.com/snazzybean/roommind/commit/9655b4a2)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
+**Upstream base of this release:** fork `2.1.0.1` is built on upstream **`v2.1.0`** (commit [`a56683c`](https://github.com/snazzybean/roommind/commit/a56683c0)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
 
 ---
 
