@@ -876,7 +876,8 @@ def test_valve_min_opening_default_is_the_global_minimum():
 
     # device_utils may not import const: the copies have to agree
     assert VALVE_MIN_OPENING_DEFAULT_PCT == round(MIN_POWER_FRACTION * 100)
-    assert VALVE_MIN_OPENING_MIN_PCT == VALVE_DEADBAND_PCT
+    assert VALVE_MIN_OPENING_MIN_PCT == 0
+    assert VALVE_MIN_OPENING_MIN_PCT < VALVE_DEADBAND_PCT
 
 
 def test_valve_min_opening_per_device():
@@ -885,7 +886,11 @@ def test_valve_min_opening_per_device():
     assert get_valve_min_opening({}) == 15
     assert get_valve_min_opening({"valve_min_opening": 5}) == 5
     assert get_valve_min_opening({"valve_min_opening": "8"}) == 8
-    assert get_valve_min_opening({"valve_min_opening": 2}) == 5  # below the deadband
+    assert get_valve_min_opening({"valve_min_opening": 2}) == 2
+    assert get_valve_min_opening({"valve_min_opening": 0}) == 0
+    assert get_valve_min_opening({"valve_min_opening": -3}) == 0
+    assert get_valve_min_opening({"valve_min_opening": float("nan")}) == 15
+    assert get_valve_min_opening({"valve_min_opening": float("inf")}) == 15
     assert get_valve_min_opening({"valve_min_opening": 150}) == 100
     assert get_valve_min_opening({"valve_min_opening": "x"}) == 15
     assert get_valve_min_opening({"valve_min_opening": True}) == 15
@@ -915,3 +920,4 @@ def test_valve_min_fraction_takes_the_highest_floor_of_the_rooms_valves():
     assert valve_min_fraction([{**valve, "valve_min_opening": 5}, {**other, "valve_min_opening": 8}]) == 0.08
     assert valve_min_fraction([{**valve, "valve_min_opening": 5}, other]) == 0.15
     assert valve_min_fraction([{**valve, "valve_min_opening": 5}, plain]) == 0.05
+    assert valve_min_fraction([{**valve, "valve_min_opening": 0}]) == 0.0
