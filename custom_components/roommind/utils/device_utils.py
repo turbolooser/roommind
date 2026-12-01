@@ -55,9 +55,10 @@ VALVE_CLOSING_MODES = (VALVE_CLOSING_DEGREE, VALVE_IDLE_OPENING, VALVE_SINGLE)
 # Smallest opening a heating valve with direct valve control is held at (``valve_min_opening``,
 # percent). Missing = the global ``MIN_POWER_FRACTION`` (15 %, the TRV dead zone guess). A
 # radiator that 15 % already heats almost fully needs less to hold its room without pulsing.
-# Below ``VALVE_DEADBAND_PCT`` (5) a move from closed would never be sent.
+# 0 is allowed (fork, Veranda 01.12.2026): the heating position then follows the demand down to a closed
+# valve; a move smaller than ``VALVE_DEADBAND_PCT`` (5) is still never sent.
 VALVE_MIN_OPENING_DEFAULT_PCT = 15
-VALVE_MIN_OPENING_MIN_PCT = 5
+VALVE_MIN_OPENING_MIN_PCT = 0
 VALVE_MIN_OPENING_MAX_PCT = 100
 
 SETPOINT_MODE_PROPORTIONAL = "proportional"
