@@ -171,6 +171,15 @@ async def test_the_valve_floor_is_stored_only_when_set(ws_hass, store, connectio
     [device] = store.get_room("living")["devices"]
     assert device["valve_min_opening"] == 5
 
+    await _save(
+        ws_hass,
+        connection,
+        [_device(valve_opening_entity=OPEN, valve_closing_entity=CLOSE, valve_min_opening=0)],
+        msg_id=3,
+    )
+    [device] = store.get_room("living")["devices"]
+    assert device["valve_min_opening"] == 0
+
 
 def test_a_valve_floor_needs_a_trv():
     with pytest.raises(vol.Invalid):
