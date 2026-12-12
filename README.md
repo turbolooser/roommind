@@ -20,7 +20,7 @@ This fork only adds a layer of tuning on top, specifically for running several A
 
 **→ Full feature documentation, screenshots and how-it-works: see the [upstream README](https://github.com/snazzybean/roommind#readme).**
 
-**Upstream base of this release:** fork `2.0.1.3` is built on upstream **`v2.0.1`** (commit [`9655b4a`](https://github.com/snazzybean/roommind/commit/9655b4a2)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
+**Upstream base of this release:** fork `2.2.0.1` is built on upstream **`v2.2.0`** (commit [`db60eaa`](https://github.com/snazzybean/roommind/commit/db60eaa4)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
 
 ---
 
@@ -74,10 +74,10 @@ Hard-off on an AC head kills air circulation and can lose IR/MQTT state. Idle no
 
 **Setback is a supported idle action for thermostats (TRVs) too**, not just climate devices. On a sluggish radiator, `low` (setpoint to device minimum) lets the radiator go cold; after reopening, heat takes minutes to arrive while the room keeps falling — measured at `+0.01 K/h` over 20 hours in one bathroom, i.e. standstill. Setback keeps the valve at `target − offset`, so the radiator stays lukewarm and responds immediately. `low` remains the default and the right choice for battery Zigbee TRVs with deep-sleep issues.
 
-**The setback offset is configurable globally and per device.** The useful value follows the device type: an AC reacts in seconds (`2 K`, the upstream-compatible default), a radiator is sluggish (`1 K`, since `2 K` lets the room fall a full degree before heat returns). A room with both device types needs both at once, so the offset sits on the device, next to `idle_action`. Devices without their own value inherit the global setting — no migration, existing setups behave exactly as before.
+**The setback offset is configurable globally and per device.** The useful value follows the device type: an AC reacts in seconds (`2 K`, the upstream-compatible default), a radiator is sluggish (`1 K`, since `2 K` lets the room fall a full degree before heat returns). A room with both device types needs both at once, so the offset sits on the device, next to `idle_action`. Devices without their own value inherit the global setting — no migration, existing setups behave exactly as before. Since upstream v2.2.0 (#594) the per-device value is upstream's own **Distance from target** field; the fork's global setting is its default (shown as "Empty = …" in the device dialog), and a value stored by an older fork release under `idle_setback_offset` still applies until the field is set.
 
 ### 8. Lock an AC out of heating
-`Min. outdoor temp for AC heating` now accepts up to `30 °C` (upstream caps it at `5`). Upstream means it as a heat-pump efficiency guard — below that temperature an AC is too inefficient to bother. Everything else in the heat-source orchestrator is only a *preference*: `outdoor_threshold` and `primary_delta` shift which source is favoured, they never exclude one. This bound is the single hard switch, because `ac_disabled` drops ACs from both the primary and the secondary list.
+`Min. outdoor temp for AC heating` accepts values above any heating weather (the fork raised upstream's cap of `5` to `30 °C`; upstream itself accepts up to `40 °C` since v2.2.0, #476). Upstream means it as a heat-pump efficiency guard — below that temperature an AC is too inefficient to bother. Everything else in the heat-source orchestrator is only a *preference*: `outdoor_threshold` and `primary_delta` shift which source is favoured, they never exclude one. This bound is the single hard switch, because `ac_disabled` drops ACs from both the primary and the secondary list.
 
 Set it above any realistic heating weather (e.g. `20 °C`) and a heat-capable AC stays out of the heating plan for good — useful when the AC hangs in the wrong part of a split room, or simply should never heat. Cooling is unaffected: the orchestrator only runs for `MODE_HEATING`. Default stays `-15`, so behaviour is identical to upstream unless you raise it.
 
@@ -115,12 +115,12 @@ Measured values show **two decimals** everywhere in the panel: room temperature 
 
 HA 2026.5 removed `ha-textfield`; this fork registers the polyfill reliably even when `ha-entity-picker` was preloaded, so the panel's input fields always render (no more "fields missing until F5").
 
-The panel's `js_url` also carries a `?v=<version>` cache buster. Upstream registers it under an URL that is identical across releases, so the Home Assistant Companion app's WebView keeps serving its cached bundle after an update — new panel features stay invisible until the user clears the app cache by hand (a desktop Ctrl+Shift+R does not reach it). With the version in the URL, browsers and the app fetch the new bundle on their own.
+The panel's `js_url` also carries a `?v=<version>` cache buster (upstream adopted the same since `v2.0.1`; the fork keeps its extra tests). Before, the URL was identical across releases, so the Home Assistant Companion app's WebView keeps serving its cached bundle after an update — new panel features stay invisible until the user clears the app cache by hand (a desktop Ctrl+Shift+R does not reach it). With the version in the URL, browsers and the app fetch the new bundle on their own.
 
 ### 14. Adjustable +/- step, exact entry on the dashboard card
 **Settings → General → Step of the + / − buttons** chooses `0.1`, `0.5` (default, as upstream) or `1 °C` per press (Fahrenheit: `0.2`, `1`, `2 °F`). It applies to the comfort/eco targets in the room panel, the schedule block temperatures and the dashboard card. Stored as the global setting `target_temp_step`; `roommind/rooms/list` hands it to the card.
 
-The dashboard card's temperature steppers also take **typed values** like the panel since upstream #532: tap the number, type `21,7` (comma or point), Enter or leave the field. Out-of-range or mistyped entries are rejected and the stored value returns; Escape resets the entry.
+The dashboard card's temperature steppers also take **typed values** like the panel (upstream #532, on the card itself since upstream v2.2.0; the fork feeds its step into it): tap the number, type `21,7` (comma or point), Enter or leave the field. Out-of-range or mistyped entries are rejected and the stored value returns; Escape resets the entry.
 
 ---
 

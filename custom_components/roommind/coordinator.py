@@ -124,8 +124,8 @@ from .control.mpc_controller import (
     is_hold_throttled,
     is_mpc_active,
     outdoor_pause,
-    setback_limits,
     season_prefers_cool,
+    setback_limits,
 )
 from .control.residual_heat import compute_residual_heat, mean_rebound, residual_tau
 from .control.solar import compute_q_solar_norm
