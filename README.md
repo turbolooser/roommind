@@ -20,7 +20,7 @@ This fork only adds a layer of tuning on top, specifically for running several A
 
 **→ Full feature documentation, screenshots and how-it-works: see the [upstream README](https://github.com/snazzybean/roommind#readme).**
 
-**Upstream base of this release:** fork `2.2.0.1` is built on upstream **`v2.2.0`** (commit [`db60eaa`](https://github.com/snazzybean/roommind/commit/db60eaa4)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
+**Upstream base of this release:** fork `2.2.0.2` is built on upstream **`v2.2.0`** (commit [`db60eaa`](https://github.com/snazzybean/roommind/commit/db60eaa4)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
 
 ---
 
@@ -124,9 +124,15 @@ The dashboard card's temperature steppers also take **typed values** like the pa
 
 ---
 
-## Companion HA automation (outside this integration)
+### 15. Fan mode by demand and presence (since 2.2.0.2)
+An AC head can run a **quiet fan mode** (e.g. Faikin `night`) while the room needs little output and an **active** one (`auto`) while it needs more. Off by default; nothing is sent until a room turns it on. Configured through `roommind/rooms/save` (no panel fields yet):
 
-Fan-mode **night/auto** per room is handled by a small HA automation (not part of the integration): when a room's demand exceeds a threshold the head's fan switches to `auto`, otherwise back to `night` — presence-aware. It lives in a HA package and pairs nicely with the demand control above.
+- per AC device: `active_fan_mode`, `quiet_fan_mode` (a device without both is left alone)
+- per room: `fan_mode_control` (on/off), `fan_presence_sensors` (own list, **not** `occupancy_sensors`, which feed the thermal model), `fan_absent_mode` (`active` = always active while nobody is there, `demand` = demand also then), `fan_quiet_on_arrival` (an arrival starts quiet), `fan_demand_on` / `fan_demand_off` (default `0.4` / `0.3` K)
+
+Demand is how far the room is from its target in the direction it runs; an idle room is quiet. Above `fan_demand_on` active, below `fan_demand_off` quiet, in between the last choice stays. A room without presence sensors is always active. All presence sensors unavailable, or no temperature/target: nothing is changed. The command goes through RoomMind's command funnel: a unit that already shows the mode gets nothing, and one that does not report it (a Faikin shows `auto` while off) gets the same mode again only after 30 min.
+
+This replaces the earlier companion HA automation for night/auto.
 
 ---
 
