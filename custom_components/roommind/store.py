@@ -25,6 +25,7 @@ from .const import (
     OVERRIDE_DURATION_SCHEDULE,
     WINDOW_PAUSE_ALWAYS,
 )
+from .managers.ac_fan_mode_manager import FAN_ROOM_FIELDS
 from .utils.device_utils import (
     devices_to_legacy,
     ensure_room_has_devices,
@@ -348,6 +349,8 @@ class RoomMindStore:
             "override_duration_minutes": config.get("override_duration_minutes", DEFAULT_OVERRIDE_DURATION_MINUTES),
             "mold_enabled": config.get("mold_enabled", True),
             "mold_prevention_intensity": config.get("mold_prevention_intensity", ""),
+            # Fork: fan-mode control, stored only when given (a missing field is off)
+            **{key: config[key] for key in FAN_ROOM_FIELDS if key in config},
         }
         _single_temps_to_cool_side(room, config, room["climate_mode"])
         # Directional device sync for new rooms (truthiness check, not just presence)

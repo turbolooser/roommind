@@ -137,6 +137,13 @@ from .control.solar import compute_q_solar_norm
 from .control.thermal_model import RoomModelManager
 from .managers.ac_coil_dry_manager import AcCoilDryManager, CoilDryRoomResult
 from .managers.ac_dry_manager import AcDryManager, AcDryRoomResult, dry_stop_temp
+from .managers.ac_fan_mode_manager import (
+    FAN_ACTIVE,
+    AcFanModeManager,
+    device_fan_modes,
+    fan_demand,
+    presence_of,
+)
 from .managers.air_quality_manager import AirQualityTracker, VentilationController
 from .managers.battery_manager import BatteryManager
 from .managers.circulation_manager import CirculationController
@@ -555,6 +562,7 @@ class RoomMindCoordinator(DataUpdateCoordinator):
             circulation=self._circulation,
             master_setpoints=self._master_setpoints,
         )
+        self._ac_fan_modes = AcFanModeManager()
         # Heat source orchestration state (per room)
         self._heat_source_states: dict[str, str] = {}
         # Group demand control: gid -> (applied_percent, monotonic_ts) for
@@ -2574,6 +2582,15 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                     area_id,
                     exc_info=True,
                 )
+            await self._async_apply_fan_modes(
+                area_id,
+                room,
+                controller,
+                mode=MODE_IDLE if force_off else mode,
+                targets=targets,
+                current_temp=current_temp,
+                blocked_eids=cycling_eids | coil_dry.controlled_eids | ac_dry.excluded_eids,
+            )
             # Update compressor group member states (always, even after failed apply)
             for eid in all_device_eids:
                 if self._compressor_manager.get_group_for_entity(eid) is None:
@@ -4207,6 +4224,40 @@ class RoomMindCoordinator(DataUpdateCoordinator):
         else:
             self._humidity.stop_venting(area_id)
         return result
+
+    async def _async_apply_fan_modes(
+        self,
+        area_id: str,
+        room: dict,
+        controller: MPCController,
+        *,
+        mode: str,
+        targets: TargetTemps,
+        current_temp: float | None,
+        blocked_eids: set[str],
+    ) -> None:
+        """Active or quiet fan mode on the room's ACs (fork, ``fan_mode_control``).
+
+        Runs only where RoomMind may command the room; units a dry run or a cycle holds
+        are left to it. Each send goes through ``MPCController._call``, which skips a mode
+        the unit already has.
+        """
+        sensors = [eid for eid in room.get("fan_presence_sensors") or [] if isinstance(eid, str) and eid]
+        presence = presence_of([self.hass.states.get(eid) for eid in sensors]) if sensors else None
+        demand = fan_demand(mode, targets.heat, targets.cool, current_temp)
+        choice = self._ac_fan_modes.decide(area_id, room, presence, demand)
+        if choice is None:
+            return
+        for device in room.get("devices", []):
+            modes = device_fan_modes(device)
+            eid = device.get("entity_id")
+            if modes is None or not eid or eid in blocked_eids:
+                continue
+            fan_mode = modes[0] if choice == FAN_ACTIVE else modes[1]
+            try:
+                await controller.async_set_fan_mode(eid, fan_mode)
+            except Exception:  # noqa: BLE001
+                _LOGGER.warning("Room '%s': fan mode on '%s' failed", area_id, eid, exc_info=True)
 
     async def _async_process_ac_dry(
         self,

@@ -58,6 +58,12 @@ from .const import (
     is_override_suppressed,
 )
 from .control.direct_valve import async_release_valve
+from .managers.ac_fan_mode_manager import (
+    FAN_ABSENT_MODES,
+    FAN_DEMAND_MAX,
+    FAN_DEMAND_MIN,
+    FAN_ROOM_FIELDS,
+)
 from .services.analytics_service import (
     _compute_target_forecast,  # noqa: F401 - re-exported for tests
     _csv_to_points,  # noqa: F401 - re-exported for tests
@@ -249,6 +255,7 @@ _ROOM_SAVE_FIELDS = (
     "override_duration_minutes",
     "mold_enabled",
     "mold_prevention_intensity",
+    *FAN_ROOM_FIELDS,
 )
 
 # Same limits as the room climate entity; also turns away nan/inf
@@ -656,6 +663,9 @@ _DEVICE_SCHEMA = vol.Schema(
             vol.Optional("valve_min_opening"): vol.All(
                 vol.Coerce(int), vol.Range(min=VALVE_MIN_OPENING_MIN_PCT, max=VALVE_MIN_OPENING_MAX_PCT)
             ),
+            # Fork: fan modes of the room's fan-mode control; "" = not controlled
+            vol.Optional("active_fan_mode"): str,
+            vol.Optional("quiet_fan_mode"): str,
             # The fan alone evens out the rooms of a shared device; no default, as above
             vol.Optional("circulate"): bool,
             # An AC next to another heat source that never heats; no default, as above
@@ -771,6 +781,13 @@ _DEVICE_SCHEMA = vol.Schema(
         ),
         vol.Optional("mold_enabled"): bool,
         vol.Optional("mold_prevention_intensity"): vol.In(["", "light", "medium", "strong"]),
+        # Fork: AC fan mode active/quiet by demand and presence (ac_fan_mode_manager)
+        vol.Optional("fan_mode_control"): bool,
+        vol.Optional("fan_presence_sensors"): [str],
+        vol.Optional("fan_absent_mode"): vol.In(FAN_ABSENT_MODES),
+        vol.Optional("fan_quiet_on_arrival"): bool,
+        vol.Optional("fan_demand_on"): vol.All(vol.Coerce(float), vol.Range(min=FAN_DEMAND_MIN, max=FAN_DEMAND_MAX)),
+        vol.Optional("fan_demand_off"): vol.All(vol.Coerce(float), vol.Range(min=FAN_DEMAND_MIN, max=FAN_DEMAND_MAX)),
     }
 )
 @websocket_api.async_response
