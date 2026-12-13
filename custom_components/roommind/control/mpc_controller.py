@@ -4188,6 +4188,47 @@ class MPCController:
         _, step = self._boost_frame(eid, state, side)
         boost_limits.sent(eid, side, float(data["temperature"]), before, at, step=step, ok=ok)
 
+    async def async_set_fan_mode(self, entity_id: str, fan_mode: str) -> str:
+        """Fan mode of the room's fan-mode control (fork), through ``_call`` like every command."""
+        return await self._call("set_fan_mode", {"entity_id": entity_id, "fan_mode": fan_mode})
+
+    async def _call_fan_mode(self, eid: str | None, state: Any, data: dict) -> str:
+        """``set_fan_mode`` unless the device shows the mode or got it within the reassert time (fork).
+
+        Some units report a fixed fan mode while off (a Faikin shows "auto"), so the device
+        state alone would send the same mode every cycle: a sent mode then counts until
+        ``COMMAND_CACHE_REASSERT_SECONDS``. A device that is gone or lacks the mode gets nothing.
+        """
+        if not eid or state is None or state.state in ("unavailable", "unknown"):
+            return _CALL_SKIPPED
+        fan_mode = match_fan_mode(state, str(data.get("fan_mode") or ""))
+        if fan_mode is None:
+            _LOGGER.debug(
+                "Area '%s': device '%s' does not support fan_mode '%s' (available: %s)",
+                self._area_id,
+                eid,
+                data.get("fan_mode"),
+                state.attributes.get("fan_modes") or [],
+            )
+            return _CALL_SKIPPED
+        data = {"entity_id": eid, "fan_mode": fan_mode}
+        if state.attributes.get("fan_mode") == fan_mode:
+            _note_applied(eid, "set_fan_mode", data)
+            return _CALL_CONFIRMED
+        sent = _last_by_service.get((eid, "set_fan_mode"))
+        if sent is not None and sent.get("fan_mode") == fan_mode and not _cache_expired(eid, "set_fan_mode"):
+            return _CALL_SKIPPED
+        if _backed_off("set_fan_mode", data):
+            return _CALL_FAILED
+        try:
+            await _send(self.hass, "set_fan_mode", data)
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Area '%s': climate.set_fan_mode failed on '%s'", self._area_id, eid, exc_info=True)
+            return _CALL_FAILED
+        # Only the fan-mode cache: the setpoint caches and the hold stay as they were
+        _note_applied(eid, "set_fan_mode", data)
+        return _CALL_SENT
+
     async def _call(self, service: str, data: dict, *, temp_intent: str = "", deadband: float | None = None) -> str:
         """Send a climate service call unless the device already holds the value.
 
@@ -4202,6 +4243,9 @@ class MPCController:
         # setback→off timer (see async_idle_device).
         if eid and service == "set_hvac_mode" and data.get("hvac_mode") in ("heat", "cool", "heat_cool"):
             _idle_setback_since.pop(eid, None)
+
+        if service == "set_fan_mode":
+            return await self._call_fan_mode(eid, state, data)
 
         # Delegate "turn off" to fallback-aware helper (handles heat-only TRVs)
         if service == "set_hvac_mode" and data.get("hvac_mode") == "off" and eid:
