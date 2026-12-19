@@ -324,6 +324,7 @@ _SETTINGS_SAVE_FIELDS = (
     "floor_order",
     "compressor_groups",
     "target_temp_step",
+    "trv_on_off",
 )
 
 
@@ -1153,6 +1154,7 @@ def _is_roommind_entity(hass: HomeAssistant, entity_id: str) -> bool:
         vol.Optional("group_by_floor"): bool,
         vol.Optional("floor_order"): [str],
         vol.Optional("target_temp_step"): vol.All(vol.Coerce(float), vol.In(TARGET_TEMP_STEPS)),
+        vol.Optional("trv_on_off"): bool,
         vol.Optional("compressor_groups"): [
             {
                 vol.Required("id"): str,
