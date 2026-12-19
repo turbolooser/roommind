@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 from homeassistant.core import Context, HomeAssistant
 
 DOMAIN = "roommind"
-VERSION = "2.2.1.1"
+VERSION = "2.2.1.2"
 
 # Platforms
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BINARY_SENSOR, Platform.CLIMATE]
@@ -285,6 +285,12 @@ SLOW_SYSTEM_START_PENALTY = 1.0
 # off. 0 (default) disables the escalation → pure setback (byte-identical to
 # upstream). Only applies to devices whose idle_action resolves to "setback".
 DEFAULT_IDLE_OFF_AFTER_MINUTES = 0
+
+# Fork: TRVs on/off. A room whose only heater is its setpoint TRVs heats at full power
+# (setpoint = boost cap) or not at all: no intermediate setpoint from a partial
+# power_fraction, which the TRV turns into a part-open valve. False (default) keeps
+# upstream's proportional setpoint.
+DEFAULT_TRV_ON_OFF = False
 
 # Compressor-group demand control: RoomMind drives the shared outdoor unit's
 # demand cap (%) from an outdoor-temp feedforward + the aggregate of member
