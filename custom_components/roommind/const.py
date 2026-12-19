@@ -323,6 +323,12 @@ SLOW_SYSTEM_START_PENALTY = 1.0
 # upstream). Only applies to devices whose idle_action resolves to "setback".
 DEFAULT_IDLE_OFF_AFTER_MINUTES = 0
 
+# Fork: TRVs on/off. A room whose only heater is its setpoint TRVs heats at full power
+# (setpoint = boost cap) or not at all: no intermediate setpoint from a partial
+# power_fraction, which the TRV turns into a part-open valve. False (default) keeps
+# upstream's proportional setpoint.
+DEFAULT_TRV_ON_OFF = False
+
 # Compressor-group demand control: RoomMind drives the shared outdoor unit's
 # demand cap (%) from an outdoor-temp feedforward + the aggregate of member
 # power_fractions. Disabled by default → byte-identical to upstream (selects

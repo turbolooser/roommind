@@ -1747,6 +1747,17 @@ def is_valve_modulating(devices: list[dict], acs_can_heat: bool, has_external_se
     return has_external_sensor and not acs_can_heat and bool(trvs) and set(trvs) <= set(get_valve_entities(devices))
 
 
+def trv_on_off_power(mode: str, power_fraction: float, *, enabled: bool, has_trvs: bool, acs_can_heat: bool) -> float:
+    """Power of a heating room whose TRVs run on/off (fork ``trv_on_off``): 1.0 while it heats.
+
+    Only where the thermostats are the room's sole heater: a heat-capable AC keeps the
+    proportional power its setpoint needs. Idle and cooling keep *power_fraction* (0.0).
+    """
+    if enabled and has_trvs and not acs_can_heat and mode == MODE_HEATING:
+        return 1.0
+    return power_fraction
+
+
 def valve_demand(
     model: Any,
     current_temp: float,

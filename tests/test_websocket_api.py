@@ -1513,6 +1513,17 @@ async def test_save_settings_flow_temp_sensor(ws_hass, store, connection):
 
 
 @pytest.mark.asyncio
+async def test_save_settings_trv_on_off(ws_hass, store, connection):
+    """Fork: TRVs on/off is a stored bool, off unless set."""
+    await store.async_load()
+    await _save_settings(ws_hass, connection, {"id": 51, "type": "roommind/settings/save", "trv_on_off": True})
+    assert connection.send_result.call_args[0][1]["settings"]["trv_on_off"] is True
+    schema = websocket_save_settings._ws_schema
+    with pytest.raises(vol.Invalid):
+        schema({"id": 52, "type": "roommind/settings/save", "trv_on_off": "ja"})
+
+
+@pytest.mark.asyncio
 async def test_save_settings_target_temp_step(ws_hass, store, connection):
     """Fork: the +/- step is stored, offered to the card via rooms/list and limited to its choices."""
     await store.async_load()

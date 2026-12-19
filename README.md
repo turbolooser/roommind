@@ -20,7 +20,7 @@ This fork only adds a layer of tuning on top, specifically for running several A
 
 **→ Full feature documentation, screenshots and how-it-works: see the [upstream README](https://github.com/snazzybean/roommind#readme).**
 
-**Upstream base of this release:** fork `2.2.0.2` is built on upstream **`v2.2.0`** (commit [`db60eaa`](https://github.com/snazzybean/roommind/commit/db60eaa4)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
+**Upstream base of this release:** fork `2.2.1.2` is built on upstream **`v2.2.1`** (commit [`0e9392f`](https://github.com/snazzybean/roommind/commit/0e9392fb)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
 
 ---
 
@@ -135,6 +135,10 @@ Demand is how far the room is from its target in the direction it runs; an idle 
 This replaces the earlier companion HA automation for night/auto.
 
 ---
+
+### 16. TRVs on/off (since 2.2.1.2, opt-in)
+
+Global setting `trv_on_off` (default `false`, only via `roommind/settings/save`). A room whose only heater is its setpoint TRVs heats at full power or not at all: while it heats, every TRV gets the boost setpoint (`max_temp` minus one step), never `current + power_fraction × (boost − current)`, which a TRV turns into a part-open valve. The power is 100 % everywhere — setpoint, `heating_power`, model training. Rooms whose AC may heat keep upstream's proportional power. Combine with `idle_action: off` for a pure open/closed valve.
 
 ## Installation (this fork via HACS)
 

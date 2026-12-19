@@ -51,6 +51,7 @@ from .const import (
     DEFAULT_PV_COOL_DEMAND_MAX,
     DEFAULT_PV_SURPLUS_MIN_DURATION_MINUTES,
     DEFAULT_PV_SURPLUS_MIN_W,
+    DEFAULT_TRV_ON_OFF,
     DEFAULT_VACATION_ACTION,
     DEFAULT_VACATION_FROST_TEMP,
     DEFAULT_WINDOW_FROST_TEMP,
@@ -131,6 +132,7 @@ from .control.mpc_controller import (
     outdoor_pause,
     season_prefers_cool,
     setback_limits,
+    trv_on_off_power,
 )
 from .control.residual_heat import compute_residual_heat, mean_rebound, residual_tau
 from .control.solar import compute_q_solar_norm
@@ -2050,6 +2052,14 @@ class RoomMindCoordinator(DataUpdateCoordinator):
             valve_lead=self._valve_lead_tracker.get(area_id, time.time()),
         )
         mode, power_fraction = await controller.async_evaluate(current_temp, targets)
+        # Fork trv_on_off: TRVs open fully or close, never a partial setpoint (Thomas 19.12.2026)
+        power_fraction = trv_on_off_power(
+            mode,
+            power_fraction,
+            enabled=settings.get("trv_on_off", DEFAULT_TRV_ON_OFF),
+            has_trvs=bool(get_trv_eids(room.get("devices", []))),
+            acs_can_heat=check_acs_can_heat(self.hass, room, outdoor_heating_max=_heating_max(settings)),
+        )
         if radiator:
             if mode == MODE_HEATING:
                 self._afterglow_reading.clear(area_id)
