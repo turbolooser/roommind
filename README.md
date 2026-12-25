@@ -20,7 +20,7 @@ This fork only adds a layer of tuning on top, specifically for running several A
 
 **→ Full feature documentation, screenshots and how-it-works: see the [upstream README](https://github.com/snazzybean/roommind#readme).**
 
-**Upstream base of this release:** fork `2.2.1.1` is built on upstream **`v2.2.1`** (commit [`0e9392f`](https://github.com/snazzybean/roommind/commit/0e9392fb)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
+**Upstream base of this release:** fork `2.3.0.1` is built on upstream **`v2.3.0`** (commit [`2c029f4`](https://github.com/snazzybean/roommind/commit/2c029f4d)). Since 1.8.3 the fork version no longer encodes the upstream version — it had to rise above older fork tags — so the base is named here and in every release note.
 
 ---
 
@@ -130,11 +130,15 @@ An AC head can run a **quiet fan mode** (e.g. Faikin `night`) while the room nee
 - per AC device: `active_fan_mode`, `quiet_fan_mode` (a device without both is left alone)
 - per room: `fan_mode_control` (on/off), `fan_presence_sensors` (own list, **not** `occupancy_sensors`, which feed the thermal model), `fan_absent_mode` (`active` = always active while nobody is there, `demand` = demand also then), `fan_quiet_on_arrival` (an arrival starts quiet), `fan_demand_on` / `fan_demand_off` (default `0.4` / `0.3` K)
 
-Demand is how far the room is from its target in the direction it runs; an idle room is quiet. Above `fan_demand_on` active, below `fan_demand_off` quiet, in between the last choice stays. A room without presence sensors is always active. All presence sensors unavailable, or no temperature/target: nothing is changed. The command goes through RoomMind's command funnel: a unit that already shows the mode gets nothing, and one that does not report it (a Faikin shows `auto` while off) gets the same mode again only after 30 min.
+Demand is how far the room is from its target in the direction it runs; an idle room is quiet. Above `fan_demand_on` active, below `fan_demand_off` quiet, in between the last choice stays. A room without presence sensors is always active. All presence sensors unavailable, or no temperature/target: nothing is changed. The command goes through RoomMind's command funnel: a unit that already shows the mode gets nothing, and one that does not report it (a Faikin shows `auto` while off) gets the same mode again only after 30 min. A unit several rooms share (upstream's shared devices, `v2.3.0`) is left alone: its fan belongs to upstream's circulation (since 2.3.0.1).
 
 This replaces the earlier companion HA automation for night/auto.
 
 ---
+
+### 16. TRVs on/off (since 2.2.1.2, opt-in)
+
+Global setting `trv_on_off` (default `false`, only via `roommind/settings/save`). A room whose only heater is its setpoint TRVs heats at full power or not at all: while it heats, every TRV gets the boost setpoint (`max_temp` minus one step), never `current + power_fraction × (boost − current)`, which a TRV turns into a part-open valve. The power is 100 % everywhere — setpoint, `heating_power`, model training. Rooms whose AC may heat keep upstream's proportional power. Combine with `idle_action: off` for a pure open/closed valve.
 
 ## Installation (this fork via HACS)
 

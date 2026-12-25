@@ -157,6 +157,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator = hass.data[DOMAIN].pop("coordinator", None)
         if coordinator is not None:
             coordinator.cancel_master_delay_timers()
+            await coordinator.async_release_shared()
         hass.data[DOMAIN].pop(entry.entry_id)
 
     # Remove panel if no entries remain
@@ -262,6 +263,9 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
                 "_panel_custom": {
                     "name": "roommind-panel",
                     "embed_iframe": False,
+                    # Newer HA pads the panel by the safe area unless told otherwise, older HA never did;
+                    # the panel insets itself so its sticky toolbar can cover the iOS status bar
+                    "handle_safe_area": True,
                     "trust_external": False,
                     "js_url": f"/roommind/roommind-panel.js?v={VERSION}",
                 }
