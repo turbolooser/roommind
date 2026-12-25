@@ -2599,7 +2599,12 @@ class RoomMindCoordinator(DataUpdateCoordinator):
                 mode=MODE_IDLE if force_off else mode,
                 targets=targets,
                 current_temp=current_temp,
-                blocked_eids=cycling_eids | coil_dry.controlled_eids | ac_dry.excluded_eids,
+                # Fork: a unit several rooms use (#276) keeps upstream's circulation fan
+                blocked_eids=cycling_eids
+                | coil_dry.controlled_eids
+                | ac_dry.excluded_eids
+                | shared_eids
+                | self._driven_elsewhere(area_id, room),
             )
             # Update compressor group member states (always, even after failed apply)
             for eid in all_device_eids:

@@ -166,3 +166,15 @@ async def test_device_without_fan_modes_is_left_alone(hass, mock_config_entry):
     coordinator, _, _, calls = _setup(hass, mock_config_entry, {**ROOM, "devices": devices})
     await _cycle(coordinator)
     assert _fan(calls) == []
+
+
+@pytest.mark.asyncio
+async def test_shared_device_is_left_to_upstream_circulation(hass, mock_config_entry):
+    """A unit several rooms use (#276) gets no fan mode from one room: its fan is upstream's circulation."""
+    coordinator, _, _, calls = _setup(hass, mock_config_entry, ROOM)
+    other = {**ROOM, "area_id": "kitchen_abc12345", "fan_mode_control": False}
+    coordinator.hass.data[DOMAIN]["store"] = _make_store_mock({AREA: ROOM, "kitchen_abc12345": other})
+    for _ in range(3):
+        await _cycle(coordinator)
+    assert coordinator._is_shared(AC)
+    assert _fan(calls) == []
