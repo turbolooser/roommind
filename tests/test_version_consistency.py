@@ -32,3 +32,10 @@ def test_version_is_a_plausible_release_string():
     parts = VERSION.split(".")
     assert 3 <= len(parts) <= 4, f"unexpected version shape: {VERSION!r}"
     assert all(p.isdigit() for p in parts), f"non-numeric component in {VERSION!r}"
+
+
+def test_fork_readme_names_this_version_as_the_upstream_base():
+    """The fork number does not encode the upstream release, so the README names both (roommind-sync)."""
+    readme = (Path(__file__).parent.parent / "README.md").read_text()
+    line = next(row for row in readme.splitlines() if row.startswith("**Upstream base of this release:**"))
+    assert f"fork `{VERSION}`" in line, f"README names another fork version than {VERSION!r}: {line!r}"
